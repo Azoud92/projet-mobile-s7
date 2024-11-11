@@ -13,6 +13,9 @@ interface AnimalDao {
     @Transaction
     @Query("SELECT * FROM Animal WHERE id = :animalId")
     suspend fun getAnimalWithActivities(animalId: Int): List<AnimalWithActivities>
+
+    @Query("SELECT * FROM Animal")
+    suspend fun getAllAnimals(): List<Animal>
 }
 
 data class AnimalWithActivities(
