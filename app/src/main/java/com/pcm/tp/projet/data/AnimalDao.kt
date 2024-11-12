@@ -16,6 +16,9 @@ interface AnimalDao {
 
     @Query("SELECT * FROM Animal")
     suspend fun getAllAnimals(): List<Animal>
+
+    @Delete
+    suspend fun deleteAnimal(animal: Animal)
 }
 
 data class AnimalWithActivities(

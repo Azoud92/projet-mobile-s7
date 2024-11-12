@@ -24,4 +24,12 @@ class AnimalViewModel(private val animalDao: AnimalDao) : ViewModel() {
             _animals.value = animalDao.getAllAnimals()
         }
     }
+
+    fun deleteAnimal(animal: Animal) {
+        viewModelScope.launch {
+            animalDao.deleteAnimal(animal)
+            _animals.value = animalDao.getAllAnimals()
+        }
+    }
+
 }

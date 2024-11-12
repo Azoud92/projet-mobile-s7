@@ -1,9 +1,12 @@
 package com.pcm.tp.projet
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,37 +15,54 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import com.pcm.tp.projet.data.Animal
 import com.pcm.tp.projet.ui.theme.ProjetTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var viewModel: AnimalViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val application = application as MyApplication
         val animalDao = application.database.animalDao()
         val viewModelFactory = AnimalViewModelFactory(animalDao)
-        val viewModel: AnimalViewModel = ViewModelProvider(this, viewModelFactory).get(AnimalViewModel::class.java)
+        viewModel = ViewModelProvider(this, viewModelFactory).get(AnimalViewModel::class.java)
         setContent {
             ProjetTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    EcranAccueil(viewModel)
-                }
+                InitEcran(viewModel)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        setContent {
+            ProjetTheme {
+                InitEcran(viewModel)
             }
         }
     }
 }
 
+
+
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EcranAccueil(viewModel: AnimalViewModel) {
+fun EcranAccueil(viewModel: AnimalViewModel, context : Context, backgroundColor: Color, fontSize: Float) {
     val animaux by viewModel.animals.collectAsState(initial = emptyList())
     var showDialog by remember { mutableStateOf(false) }
 
@@ -62,19 +82,32 @@ fun EcranAccueil(viewModel: AnimalViewModel) {
             FloatingActionButton(onClick = { showDialog = true }) {
                 Text("+")
             }
+        },
+        topBar = {
+            TopAppBar(
+                title = { Text("Mes Animaux") },
+                actions = {
+                    IconButton(onClick = {
+                        context.startActivity(Intent(context, SettingsActivity::class.java))
+                    }) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
+                    }
+                }
+            )
         }
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
+                .background(backgroundColor)
                 .padding(16.dp)
         ) {
             Text("Mes Animaux", style = MaterialTheme.typography.headlineMedium)
 
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(animaux) { animal ->
-                    AnimalItem(animal = animal)
+                    AnimalItem(animal = animal, onDelete = { viewModel.deleteAnimal(it) }, fontSize = fontSize)
                 }
             }
         }
@@ -88,7 +121,7 @@ fun AnimalInputDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var nom by remember { mutableStateOf("") }
     var espece by remember { mutableStateOf("") }
     var customEspece by remember { mutableStateOf("") }
-    val especes = listOf("Chien", "Chat", "Hamster", "Poisson", "Oiseau", "Autre")
+    val especes = listOf("Chien", "Chat", "Hamster", "Poisson", "Autre")
     var expanded by remember { mutableStateOf(false) }
 
     AlertDialog(
@@ -158,11 +191,11 @@ fun AnimalInputDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
 
 
 @Composable
-fun AnimalItem(animal: Animal) {
+fun AnimalItem(animal: Animal, onDelete: (Animal) -> Unit, fontSize: Float) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 6.dp),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
         Row(
@@ -173,14 +206,35 @@ fun AnimalItem(animal: Animal) {
         ) {
             Text(
                 text = animal.nom,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp),
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = animal.espece,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = fontSize.sp),
+                modifier = Modifier.padding(end = 8.dp)
             )
+            IconButton(onClick = { onDelete(animal) }) {
+                Icon(imageVector = Icons.Default.Delete, contentDescription = "Supprimer")
+            }
         }
+    }
+}
+
+@Composable
+fun InitEcran(viewModel: AnimalViewModel) {
+    var backgroundColor by remember { mutableStateOf(Color.White) }
+    var fontSize by remember { mutableStateOf(16f) }
+
+    val sharedPreferences = LocalContext.current.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    backgroundColor = Color(sharedPreferences.getInt("backgroundColor", Color.White.toArgb()))
+    fontSize = sharedPreferences.getFloat("fontSize", 16f)
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        EcranAccueil(viewModel, LocalContext.current, backgroundColor, fontSize)
     }
 }
 
