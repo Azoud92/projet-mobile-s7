@@ -8,5 +8,6 @@ data class Animal(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val nom: String,
     val espece: String,
+    val dateNaissance: Long,
     val photo: String?
 )

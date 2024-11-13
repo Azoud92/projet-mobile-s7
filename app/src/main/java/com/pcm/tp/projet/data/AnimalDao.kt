@@ -11,6 +11,16 @@ interface AnimalDao {
     suspend fun insertActivite(activite: Activite): Long
 
     @Transaction
+    suspend fun insertAnimalWithActivities(animal: Animal) {
+        val animalId = insertAnimal(animal)
+        insertActivite(Activite(animalId = animalId.toInt(), nom = "donner à manger", horaire = "quotidien"))
+        if (animal.espece.equals("chien", ignoreCase = true)) {
+            insertActivite(Activite(animalId = animalId.toInt(), nom = "promener", horaire = "quotidien"))
+        }
+    }
+
+
+    @Transaction
     @Query("SELECT * FROM Animal WHERE id = :animalId")
     suspend fun getAnimalWithActivities(animalId: Int): List<AnimalWithActivities>
 

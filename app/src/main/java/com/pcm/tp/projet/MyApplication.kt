@@ -13,6 +13,6 @@ class MyApplication : Application() {
         database = Room.databaseBuilder(
             applicationContext,
             AppDB::class.java, "app_database"
-        ).build()
+        ).fallbackToDestructiveMigration().build()
     }
 }
