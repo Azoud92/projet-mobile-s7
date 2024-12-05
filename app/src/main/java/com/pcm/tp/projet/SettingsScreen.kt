@@ -1,9 +1,7 @@
 package com.pcm.tp.projet
 
 import android.content.Context
-import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,21 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import com.pcm.tp.projet.ui.theme.ProjetTheme
-
-class SettingsActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent {
-            ProjetTheme {
-                init(this)
-            }
-        }
-    }
-}
 
 @Composable
-fun init(context : Context) {
+fun SettingsScreen(context : Context) {
     var backgroundColor by remember { mutableStateOf(Color.White) }
     var fontSize by remember { mutableStateOf(16f) }
 
@@ -46,8 +32,7 @@ fun init(context : Context) {
         onFontSizeChange = {
             fontSize = it
             preferences.edit().putFloat("fontSize", it).apply()
-        },
-        onBackClick = { (context as ComponentActivity).finish() }
+        }
     )
 }
 
@@ -56,8 +41,7 @@ fun SettingsScreen(
     backgroundColor: Color,
     onBackgroundColorChange: (Color) -> Unit,
     fontSize: Float,
-    onFontSizeChange: (Float) -> Unit,
-    onBackClick: () -> Unit
+    onFontSizeChange: (Float) -> Unit
 ) {
     Column(modifier = Modifier.padding(16.dp)) {
         Text("Paramètres", style = MaterialTheme.typography.headlineMedium)
@@ -83,10 +67,6 @@ fun SettingsScreen(
         )
 
         Spacer(modifier = Modifier.height(16.dp))
-
-        Button(onClick = onBackClick) {
-            Text("Valider et retourner à l'accueil")
-        }
     }
 }
 

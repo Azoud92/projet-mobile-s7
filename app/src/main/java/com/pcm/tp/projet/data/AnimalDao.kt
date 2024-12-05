@@ -2,40 +2,54 @@ package com.pcm.tp.projet.data
 
 import androidx.room.*
 
+/**
+ * DAO pour les animaux.
+ * Permet de définir les requêtes SQL pour les animaux.
+ */
 @Dao
 interface AnimalDao {
+    /**
+     * Insère un animal dans la base de données.
+     * @param animal l'animal à insérer
+     * @return l'identifiant de l'animal inséré
+     */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAnimal(animal: Animal): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertActivite(activite: Activite): Long
-
-    @Transaction
-    suspend fun insertAnimalWithActivities(animal: Animal) {
-        val animalId = insertAnimal(animal)
-        insertActivite(Activite(animalId = animalId.toInt(), nom = "donner à manger", horaire = "quotidien"))
-        if (animal.espece.equals("chien", ignoreCase = true)) {
-            insertActivite(Activite(animalId = animalId.toInt(), nom = "promener", horaire = "quotidien"))
-        }
-    }
-
-
-    @Transaction
-    @Query("SELECT * FROM Animal WHERE id = :animalId")
-    suspend fun getAnimalWithActivities(animalId: Int): List<AnimalWithActivities>
-
+    /**
+     * Récupère tous les animaux de la base de données.
+     * @return la liste des animaux
+     */
     @Query("SELECT * FROM Animal")
     suspend fun getAllAnimals(): List<Animal>
 
+    /**
+     * Supprime un animal de la base de données.
+     * @param animal l'animal à supprimer
+     */
     @Delete
     suspend fun deleteAnimal(animal: Animal)
-}
 
-data class AnimalWithActivities(
-    @Embedded val animal: Animal,
-    @Relation(
-        parentColumn = "id",
-        entityColumn = "animalId"
-    )
-    val activities: List<Activite>
-)
+    /**
+     * Insère une espèce dans la base de données.
+     * @param espece l'espèce à insérer
+     * @return l'identifiant de l'espèce insérée
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEspece(espece: Espece): Long
+
+    /**
+     * Insère toutes les espèces spécifiées dans la base de données.
+     * @param especes la liste des espèces à insérer
+     * @return la liste des identifiants des espèces insérées
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllEspeces(especes: List<Espece>): List<Long>
+
+    /**
+     * Récupère toutes les espèces de la base de données.
+     * @return la liste des espèces
+     */
+    @Query("SELECT * FROM Espece")
+    suspend fun getAllEspeces(): List<Espece>
+}
