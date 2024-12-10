@@ -11,7 +11,6 @@ class AppPreferences(context: Context) {
 
     var primaryColor by mutableStateOf(Color(preferences.getInt("primaryColor", Color.Blue.toArgb())))
     var secondaryColor by mutableStateOf(Color(preferences.getInt("secondaryColor", Color.Gray.toArgb())))
-    var fontSize by mutableStateOf(preferences.getFloat("fontSize", 16f))
 
     fun updatePrimaryColor(color: Color) {
         primaryColor = color
@@ -23,9 +22,5 @@ class AppPreferences(context: Context) {
         preferences.edit().putInt("secondaryColor", color.toArgb()).apply()
     }
 
-    fun updateFontSize(size: Float) {
-        fontSize = size
-        preferences.edit().putFloat("fontSize", size).apply()
-    }
 }
 

@@ -28,11 +28,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -129,7 +127,6 @@ fun InitEcran(
             composable("Animaux") {
                 EcranAccueil(
                     viewModel = viewModel,
-                    fontSize = preferences.fontSize,
                     pickImageLauncher = pickImageLauncher,
                     imageUri = imageUri,
                     setImageUri = setImageUri,
@@ -195,7 +192,6 @@ fun NavBar(navController: NavHostController) {
 @Composable
 fun EcranAccueil(
     viewModel: AnimalViewModel,
-    fontSize: Float,
     pickImageLauncher: ActivityResultLauncher<String>,
     imageUri: Uri?,
     setImageUri: (Uri?) -> Unit,
@@ -270,7 +266,6 @@ fun EcranAccueil(
                         animal = animal,
                         especeName = especeName,
                         onDelete = { viewModel.deleteAnimal(it) },
-                        fontSize = fontSize,
                         onClick = { navController.navigate("AnimalDetails/${animal.id}") }
                     )
                 }
@@ -461,7 +456,6 @@ fun AnimalItem(
     animal: Animal,
     especeName: String,
     onDelete: (Animal) -> Unit,
-    fontSize: Float,
     onClick: () -> Unit
 ) {
     val customColors = LocalCustomColors.current
@@ -484,13 +478,13 @@ fun AnimalItem(
         ) {
             Text(
                 text = animal.nom,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSize.sp),
+                style = MaterialTheme.typography.bodyLarge,
                 color = customColors.primary,
                 modifier = Modifier.weight(1f)
             )
             Text(
                 text = especeName,
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = fontSize.sp),
+                style = MaterialTheme.typography.bodyMedium,
                 color = customColors.primary,
                 modifier = Modifier.padding(end = 8.dp)
             )
