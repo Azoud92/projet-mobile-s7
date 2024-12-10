@@ -1,0 +1,180 @@
+package com.pcm.tp.projet
+
+import android.util.Log
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.pcm.tp.projet.data.Activity
+import com.pcm.tp.projet.data.Animal
+import com.pcm.tp.projet.data.Espece
+import com.pcm.tp.projet.ui.theme.LocalCustomColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AnimalDetailsScreen(
+    animalId: Int,
+    viewModel: AnimalViewModel,
+    activityViewModel: ActivityViewModel,
+    onBack: () -> Unit
+) {
+    val animals by viewModel.animals.collectAsState(initial = emptyList())
+    val activities by activityViewModel.activities.collectAsState(initial = emptyList())
+    val context = LocalContext.current
+
+    val animal = animals.find { it.id == animalId }
+    val animalActivities = activities.filter { it.animalId == animalId }
+
+    val customColors = LocalCustomColors.current
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Fiche de l'animal", color = customColors.primary) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Retour", tint = customColors.primary)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = customColors.secondary,
+                    titleContentColor = customColors.primary
+                )
+            )
+        }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .padding(paddingValues)
+                .fillMaxSize()
+                .padding(16.dp)
+        ) {
+            animal?.let {
+                AnimalIdentityCard(animal = it, context = context, viewModel = viewModel)
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = "Activités associées",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            LazyColumn {
+                items(animalActivities) { activity ->
+                    ActivityItem(activity)
+                }
+            }
+        }
+    }
+}
+@Composable
+fun AnimalIdentityCard(animal: Animal, context: android.content.Context, viewModel: AnimalViewModel) {
+    val espece = viewModel.especes.collectAsState(initial = emptyList()).value
+        .find { it.id == animal.especeId }?.name ?: "Espèce inconnue"
+    val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault())
+    val dateNaissance = dateFormatter.format(Instant.ofEpochMilli(animal.dateNaissance))
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        elevation = CardDefaults.cardElevation(8.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            animal.photo?.let {
+                val file = File(it)
+                if (file.exists() && file.isFile) {
+                    val bitmap = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Photo de ${animal.nom}",
+                            modifier = Modifier
+                                .size(120.dp)
+                                .padding(8.dp)
+                        )
+                    } else {
+                        Text("Impossible de charger l'image.", color = Color.Red)
+                    }
+                } else {
+                    Text("Aucune image disponible.", color = Color.Gray)
+                }
+            }
+            Text(
+                text = animal.nom,
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            Text(
+                text = espece,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+            Text(
+                text = "Date de naissance : $dateNaissance",
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
+    }
+    Log.d("AnimalDetails", "Photo path: ${animal.photo}")
+}
+
+@Composable
+fun ActivityItem(activity: Activity) {
+    val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault())
+    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        elevation = CardDefaults.cardElevation(4.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp)
+        ) {
+            Text(
+                text = activity.name,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            Text(
+                text = "Date : ${dateFormatter.format(Instant.ofEpochMilli(activity.startDate))}",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            Text(
+                text = "Heure : ${timeFormatter.format(Instant.ofEpochMilli(activity.time))}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
+}

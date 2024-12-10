@@ -1,5 +1,6 @@
 package com.pcm.tp.projet
 
+import AppPreferences
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -25,11 +25,27 @@ import java.time.format.DateTimeFormatter
  * Écran de la gestion des activités : affichage du calendrier et des événements, module d'ajout et de configuration.
  */
 @Composable
-fun ActivitiesScreen() {
+fun ActivitiesScreen(preferences: AppPreferences) {
+    ActivitiesScreen(
+        primaryColor = preferences.primaryColor,
+        secondaryColor = preferences.secondaryColor
+    )
+}
+
+@Composable
+fun ActivitiesScreen(
+    primaryColor: Color,
+    secondaryColor: Color
+) {
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(secondaryColor)
     ) {
-        CalendarBar()
+        CalendarBar(
+            primaryColor = primaryColor,
+            secondaryColor = secondaryColor
+        )
     }
 }
 
@@ -37,7 +53,7 @@ fun ActivitiesScreen() {
  * Barre de navigation du calendrier.
  */
 @Composable
-fun CalendarBar() {
+fun CalendarBar(primaryColor: Color, secondaryColor: Color) {
     val days = listOf("L", "M", "M", "J", "V", "S", "D")
     val currentDate = LocalDate.now()
     var weekStart by remember { mutableStateOf(currentDate.with(DayOfWeek.MONDAY)) }
@@ -48,30 +64,36 @@ fun CalendarBar() {
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    ) {
+            .fillMaxSize()
+            .background(primaryColor)) {
         // Barre du haut pour naviguer entre les semaines
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
+                .padding(bottom = 8.dp)
+                .background(secondaryColor),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { weekStart = weekStart.minusWeeks(1) }) {
-                Text("Semaine précédente", maxLines = 1, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                weekStart = weekStart.minusWeeks(1)
+                selectedDate = selectedDate.minusWeeks(1)
+            }) {
+                Text("Semaine précédente", maxLines = 1, style = MaterialTheme.typography.bodySmall, color = primaryColor)
             }
 
             TextButton(onClick = {
                 weekStart = currentDate.with(DayOfWeek.MONDAY)
                 selectedDate = currentDate
             }) {
-                Text("Aujourd'hui", maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                Text("Aujourd'hui", maxLines = 1, style = MaterialTheme.typography.bodySmall, color = primaryColor)
             }
 
-            TextButton(onClick = { weekStart = weekStart.plusWeeks(1) }) {
-                Text("Semaine suivante", maxLines = 1, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = {
+                weekStart = weekStart.plusWeeks(1)
+                selectedDate = selectedDate.plusWeeks(1)
+            }) {
+                Text("Semaine suivante", maxLines = 1, style = MaterialTheme.typography.bodySmall, color = primaryColor)
             }
         }
 
@@ -91,7 +113,8 @@ fun CalendarBar() {
                     text = "Semaine du ${weekStart.format(DateTimeFormatter.ofPattern("d MMM"))}",
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center)
+                    modifier = Modifier.align(Alignment.Center),
+                    color = secondaryColor
                 )
             }
 
@@ -106,7 +129,7 @@ fun CalendarBar() {
                     .weight(1f)
                     .align(Alignment.CenterVertically)
             ) {
-                Text("+", style = MaterialTheme.typography.titleLarge)
+                Text("+", style = MaterialTheme.typography.titleLarge, color = secondaryColor)
             }
         }
 
@@ -126,7 +149,8 @@ fun CalendarBar() {
                 ) {
                     Text(
                         text = days[index],
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = secondaryColor
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -139,7 +163,7 @@ fun CalendarBar() {
                             .background(
                                 color = when {
                                     date == selectedDate && date == currentDate -> Color.Red
-                                    date == selectedDate -> Color.White
+                                    date == selectedDate -> secondaryColor
                                     else -> Color.Transparent
                                 },
                                 shape = CircleShape
@@ -148,9 +172,9 @@ fun CalendarBar() {
                         Text(
                             text = date.format(dateFormatter),
                             color = when {
-                                date == selectedDate && date == currentDate -> Color.White
-                                date == selectedDate -> Color.Black
-                                else -> Color.Black
+                                date == selectedDate && date == currentDate -> primaryColor
+                                date == selectedDate -> primaryColor
+                                else -> secondaryColor
                             },
                             style = MaterialTheme.typography.bodyLarge
                         )
@@ -168,13 +192,4 @@ fun CalendarBar() {
  */
 fun daysOfWeek(weekStart: LocalDate): List<LocalDate> {
     return (0 until 7).map { weekStart.plusDays(it.toLong()) }
-}
-
-/**
- * Aperçu de l'écran de gestion des activités.
- */
-@Preview
-@Composable
-fun PreviewActivitiesScreen() {
-    ActivitiesScreen()
 }
