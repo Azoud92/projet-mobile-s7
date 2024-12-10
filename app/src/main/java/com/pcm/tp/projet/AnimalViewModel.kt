@@ -81,7 +81,7 @@ class AnimalViewModel(private val animalDao: AnimalDao) : ViewModel() {
     /**
      * Initialise les espèces par défaut.
      */
-    fun initEspeces() {
+    suspend fun initEspeces() {
         val defaultEspeces = listOf(
             Espece(name = "Chien"),
             Espece(name = "Chat"),
@@ -89,11 +89,9 @@ class AnimalViewModel(private val animalDao: AnimalDao) : ViewModel() {
             Espece(name = "Poisson"),
         )
 
-        viewModelScope.launch {
-            if (animalDao.getAllEspeces().isEmpty()) {
-                animalDao.insertAllEspeces(defaultEspeces)
-                _especes.value = animalDao.getAllEspeces()
-            }
+        if (animalDao.getAllEspeces().isEmpty()) {
+            animalDao.insertAllEspeces(defaultEspeces)
+            _especes.value = animalDao.getAllEspeces()
         }
     }
 }
