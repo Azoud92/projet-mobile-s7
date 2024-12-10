@@ -66,12 +66,11 @@ class MainActivity : ComponentActivity() {
         val viewModelFactory = AnimalViewModelFactory(animalDao)
         viewModel = ViewModelProvider(this, viewModelFactory)[AnimalViewModel::class.java]
 
-        viewModel.initEspeces()
-
         val activityViewModelFactory = ActivityViewModelFactory(activityDao)
         val activityViewModel = ViewModelProvider(this, activityViewModelFactory)[ActivityViewModel::class.java]
 
         CoroutineScope(Dispatchers.Main).launch {
+            viewModel.initEspeces()
             val especes = animalDao.getAllEspeces()
             activityViewModel.initDefaultActivityTypes(especes)
         }

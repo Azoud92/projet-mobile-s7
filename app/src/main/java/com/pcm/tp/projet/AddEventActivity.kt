@@ -185,7 +185,7 @@ fun AddEventScreen(
                 // Menu déroulant pour sélectionner un type d'activité
                 Text("Sélectionner un type d'activité", style = MaterialTheme.typography.bodyLarge)
                 ActivityTypeDropdown(
-                    activityTypes = activityTypes,
+                    activityTypes = if (selectedAnimal != null) activityTypes else emptyList(),
                     selected = selectedActivityType,
                     onSelection = { selectedActivityType = it }
                 )
