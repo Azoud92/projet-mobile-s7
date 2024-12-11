@@ -13,7 +13,7 @@ data class CustomColors(
 
 val LocalCustomColors = staticCompositionLocalOf {
     CustomColors(
-        primary = Color.White,
+        primary = Color.Black,
         secondary = Color.Gray
     )
 }

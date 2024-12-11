@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.RunCircle
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -235,7 +237,7 @@ fun EcranAccueil(
                 containerColor = customColors.secondary,
                 onClick = { showDialog = true }
             ) {
-                Text("+", color = customColors.primary)
+                Icon(imageVector = Icons.Default.Add, contentDescription = "Ajouter un animal", tint = customColors.primary)
             }
         },
         topBar = {
@@ -273,17 +275,16 @@ fun EcranAccueil(
     }
 }
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimalInputDialog(
     onDismiss: () -> Unit,
     onAdd: (String, Int, Long, String?) -> Unit,
-    onAddEspece: suspend (String) -> Int, // Suspend pour insérer une espèce et retourner son ID
+    onAddEspece: suspend (String) -> Int,
     pickImageLauncher: ActivityResultLauncher<String>,
     imageUri: Uri?,
     resetImageUri: () -> Unit,
-    availableEspeces: List<Espece> // Liste des espèces disponibles
+    availableEspeces: List<Espece>
 ) {
     var nom by remember { mutableStateOf("") }
     var especeId by remember { mutableStateOf<Int?>(null) }
@@ -291,64 +292,90 @@ fun AnimalInputDialog(
     var isCustomEspece by remember { mutableStateOf(false) }
     var dateNaissance by remember { mutableStateOf<Long?>(null) }
     var dateNaissanceString by remember { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(false) } // Contrôle de l'état du menu déroulant
-    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val customColors = LocalCustomColors.current
+
     AlertDialog(
         containerColor = customColors.secondary,
         onDismissRequest = {
             resetImageUri()
             onDismiss()
         },
-        title = { Text("Ajouter un Animal") },
+        title = {
+            Text(
+                "Ajouter un Animal",
+                color = customColors.primary,
+                style = MaterialTheme.typography.headlineSmall
+            )
+        },
         text = {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                // Champ Nom
                 TextField(
                     value = nom,
                     onValueChange = { nom = it },
-                    label = { Text("Nom") },
-                    modifier = Modifier.fillMaxWidth()
+                    label = { Text("Nom", color = customColors.primary) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = TextFieldDefaults.textFieldColors(
+                        containerColor = customColors.secondary.copy(alpha = 0.1f),
+                        focusedIndicatorColor = customColors.primary,
+                        unfocusedIndicatorColor = customColors.primary,
+                        cursorColor = customColors.primary,
+                        focusedTextColor = customColors.primary,
+                        unfocusedTextColor = customColors.primary,
+                    )
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // Menu déroulant pour Espèce
                 ExposedDropdownMenuBox(
                     expanded = expanded,
-                    onExpandedChange = { expanded = !expanded } // Gérer l'état du menu
+                    onExpandedChange = { expanded = !expanded }
                 ) {
                     TextField(
                         value = if (isCustomEspece) "Autre" else availableEspeces.find { it.id == especeId }?.name ?: "",
                         onValueChange = {},
-                        label = { Text("Espèce") },
+                        label = { Text("Espèce", color = customColors.primary) },
                         readOnly = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .menuAnchor() // Nécessaire pour ancrer le menu
-                            .clickable { expanded = true } // Ouvrir le menu au clic
+                            .menuAnchor()
+                            .clickable { expanded = true },
+                        colors = TextFieldDefaults.textFieldColors(
+                            containerColor = customColors.secondary.copy(alpha = 0.1f),
+                            focusedIndicatorColor = customColors.primary,
+                            unfocusedIndicatorColor = customColors.primary,
+                            cursorColor = customColors.primary,
+                            focusedTextColor = customColors.primary,
+                            unfocusedTextColor = customColors.primary
+                        )
                     )
                     ExposedDropdownMenu(
                         expanded = expanded,
-                        onDismissRequest = { expanded = false }
+                        onDismissRequest = { expanded = false },
+                        modifier = Modifier.background(customColors.primary)
                     ) {
                         availableEspeces.forEach { espece ->
                             DropdownMenuItem(
-                                text = { Text(espece.name) },
+                                text = { Text(espece.name, color = customColors.secondary) },
                                 onClick = {
                                     especeId = espece.id
                                     isCustomEspece = false
-                                    expanded = false // Fermer le menu après la sélection
-                                }
+                                    expanded = false
+                                },
+                                modifier = Modifier.background(customColors.primary)
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Autre") },
+                            text = { Text("Autre", color = customColors.secondary) },
                             onClick = {
                                 especeId = null
                                 isCustomEspece = true
                                 expanded = false
-                            }
+                            },
+                            modifier = Modifier.background(customColors.primary)
                         )
                     }
                 }
@@ -358,25 +385,48 @@ fun AnimalInputDialog(
                     TextField(
                         value = customEspece,
                         onValueChange = { customEspece = it },
-                        label = { Text("Nom de la nouvelle espèce") },
-                        modifier = Modifier.fillMaxWidth()
+                        label = { Text("Nom de la nouvelle espèce", color = customColors.primary) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = TextFieldDefaults.textFieldColors(
+                            containerColor = customColors.secondary.copy(alpha = 0.1f),
+                            focusedIndicatorColor = customColors.primary,
+                            unfocusedIndicatorColor = customColors.primary,
+                            cursorColor = customColors.primary,
+                            focusedTextColor = customColors.primary,
+                            unfocusedTextColor = customColors.primary
+                        )
                     )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Date de Naissance")
+
+                // Date de Naissance
+                Text(
+                    "Date de Naissance",
+                    color = customColors.primary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 DatePickerButton(context) { date ->
                     dateNaissance = date
                     val calendrier = Calendar.getInstance().apply { timeInMillis = date }
                     dateNaissanceString = "${calendrier.get(Calendar.DAY_OF_MONTH)}/${calendrier.get(Calendar.MONTH) + 1}/${calendrier.get(Calendar.YEAR)}"
                 }
                 if (dateNaissanceString.isNotEmpty()) {
-                    Text("Date sélectionnée: $dateNaissanceString")
+                    Text(
+                        "Date sélectionnée: $dateNaissanceString",
+                        color = customColors.primary,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Photo")
-                Button(onClick = { pickImageLauncher.launch("image/*") }) {
+
+                // Photo
+                Text("Photo", color = customColors.primary)
+                Button(
+                    onClick = { pickImageLauncher.launch("image/*") },
+                    colors = ButtonDefaults.buttonColors(containerColor = customColors.primary)
+                ) {
                     Text("Sélectionner une photo", color = customColors.secondary)
                 }
                 imageUri?.let {
@@ -394,38 +444,45 @@ fun AnimalInputDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                CoroutineScope(Dispatchers.IO).launch {
-                    if (nom.isNotBlank() && (especeId != null || customEspece.isNotBlank()) && dateNaissance != null) {
-                        val finalEspeceId = if (isCustomEspece) {
-                            onAddEspece(customEspece) // Insère la nouvelle espèce et récupère l'ID
-                        } else {
-                            especeId!!
-                        }
-                        val photoFileName = imageUri?.let {
-                            saveImg(context, it, "${nom}_${System.currentTimeMillis()}.jpg")
-                        }
-                        withContext(Dispatchers.Main) {
-                            onAdd(nom, finalEspeceId, dateNaissance!!, photoFileName) // Ajoute l'animal avec l'espèce choisie
-                            resetImageUri()
-                            onDismiss()
+            Button(
+                onClick = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        if (nom.isNotBlank() && (especeId != null || customEspece.isNotBlank()) && dateNaissance != null) {
+                            val finalEspeceId = if (isCustomEspece) {
+                                onAddEspece(customEspece)
+                            } else {
+                                especeId!!
+                            }
+                            val photoFileName = imageUri?.let {
+                                saveImg(context, it, "${nom}_${System.currentTimeMillis()}.jpg")
+                            }
+                            withContext(Dispatchers.Main) {
+                                onAdd(nom, finalEspeceId, dateNaissance!!, photoFileName)
+                                resetImageUri()
+                                onDismiss()
+                            }
                         }
                     }
-                }
-            }) {
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = customColors.primary)
+            ) {
                 Text("Ajouter", color = customColors.secondary)
             }
         },
         dismissButton = {
-            Button(onClick = {
-                resetImageUri()
-                onDismiss()
-            }) {
+            Button(
+                onClick = {
+                    resetImageUri()
+                    onDismiss()
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = customColors.primary)
+            ) {
                 Text("Annuler", color = customColors.secondary)
             }
         }
     )
 }
+
 
 @Composable
 fun DatePickerButton(context: Context, onDateSelected: (Long) -> Unit) {

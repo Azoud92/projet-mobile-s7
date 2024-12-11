@@ -6,6 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -13,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -99,38 +104,16 @@ fun CalendarBar(primaryColor: Color, secondaryColor: Color) {
 
         // Semaine courante + bouton d'ajout d'événement
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
-            Spacer(modifier = Modifier.weight(1f))
-
-            Box(
-                modifier = Modifier.weight(2f)
-            ) {
-                Text(
-                    text = "Semaine du ${weekStart.format(DateTimeFormatter.ofPattern("d MMM"))}",
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.Center),
-                    color = secondaryColor
-                )
-            }
-
-            TextButton(
-                onClick = {
-                    val intent = Intent(context, AddEventActivity::class.java)
-                    intent.putExtra("selectedDate", selectedDate.atStartOfDay().toEpochSecond(
-                        ZoneOffset.UTC) * 1000)
-                    context.startActivity(intent)
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .align(Alignment.CenterVertically)
-            ) {
-                Text("+", style = MaterialTheme.typography.titleLarge, color = secondaryColor)
-            }
+            Text(
+                text = "Semaine du ${weekStart.format(DateTimeFormatter.ofPattern("d MMM"))}",
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                color = secondaryColor
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -162,7 +145,7 @@ fun CalendarBar(primaryColor: Color, secondaryColor: Color) {
                             .size(36.dp)
                             .background(
                                 color = when {
-                                    date == selectedDate && date == currentDate -> Color.Red
+                                    date == selectedDate && date == currentDate -> if (primaryColor != Color.Red) Color.Red else Color.White
                                     date == selectedDate -> secondaryColor
                                     else -> Color.Transparent
                                 },
@@ -180,6 +163,25 @@ fun CalendarBar(primaryColor: Color, secondaryColor: Color) {
                         )
                     }
                 }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp),
+            contentAlignment = Alignment.BottomEnd
+        ) {
+            FloatingActionButton(
+                onClick = {
+                    val intent = Intent(context, AddEventActivity::class.java)
+                    intent.putExtra("selectedDate", selectedDate.atStartOfDay().toEpochSecond(ZoneOffset.UTC) * 1000)
+                    intent.putExtra("primaryColor", primaryColor.toArgb())
+                    intent.putExtra("secondaryColor", secondaryColor.toArgb())
+                    context.startActivity(intent)
+                },
+                containerColor = secondaryColor
+            ) {
+                Icon(imageVector = Icons.Default.Add, contentDescription = "Ajouter un événement", tint = primaryColor)
             }
         }
     }

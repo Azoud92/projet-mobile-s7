@@ -1,12 +1,15 @@
 package com.pcm.tp.projet
 
+import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -36,10 +39,12 @@ fun AnimalDetailsScreen(
 ) {
     val animals by viewModel.animals.collectAsState(initial = emptyList())
     val activities by activityViewModel.activities.collectAsState(initial = emptyList())
-    val context = LocalContext.current
+
+    /* TODO: Activités non affichés tant quon relance pas l'application */
 
     val animal = animals.find { it.id == animalId }
     val animalActivities = activities.filter { it.animalId == animalId }
+    Log.d("AnimalDetailsScreen", "Animal: $animal, Activities: $animalActivities")
 
     val customColors = LocalCustomColors.current
     Scaffold(
@@ -48,7 +53,7 @@ fun AnimalDetailsScreen(
                 title = { Text("Fiche de l'animal", color = customColors.primary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Retour", tint = customColors.primary)
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = customColors.primary)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -66,7 +71,7 @@ fun AnimalDetailsScreen(
                 .background(customColors.primary)
         ) {
             animal?.let {
-                AnimalIdentityCard(animal = it, context = context, viewModel = viewModel)
+                AnimalIdentityCard(animal = it, viewModel = viewModel)
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -77,14 +82,17 @@ fun AnimalDetailsScreen(
             )
             LazyColumn {
                 items(animalActivities) { activity ->
-                    ActivityItem(activity)
+                    ActivityItem(
+                        activity = activity,
+                        onDelete = { activityToDelete -> activityViewModel.deleteActivity(activityToDelete)
+                    })
                 }
             }
         }
     }
 }
 @Composable
-fun AnimalIdentityCard(animal: Animal, context: android.content.Context, viewModel: AnimalViewModel) {
+fun AnimalIdentityCard(animal: Animal, viewModel: AnimalViewModel) {
     val espece = viewModel.especes.collectAsState(initial = emptyList()).value
         .find { it.id == animal.especeId }?.name ?: "Espèce inconnue"
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault())
@@ -152,32 +160,48 @@ fun AnimalIdentityCard(animal: Animal, context: android.content.Context, viewMod
 }
 
 @Composable
-fun ActivityItem(activity: Activity) {
+fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault())
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
+
+    val customColors = LocalCustomColors.current
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
-        elevation = CardDefaults.cardElevation(4.dp)
+        elevation = CardDefaults.cardElevation(4.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = customColors.secondary
+        )
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
-            Text(
-                text = activity.name,
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(bottom = 4.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = activity.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                    color = customColors.primary
+                )
+                IconButton(onClick = { onDelete(activity) }) {
+                    Icon(imageVector = Icons.Default.Delete, contentDescription = "Supprimer", tint = customColors.primary)
+                }
+            }
             Text(
                 text = "Date : ${dateFormatter.format(Instant.ofEpochMilli(activity.startDate))}",
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(bottom = 4.dp)
+                modifier = Modifier.padding(bottom = 4.dp),
+                color = customColors.primary
             )
             Text(
                 text = "Heure : ${timeFormatter.format(Instant.ofEpochMilli(activity.time))}",
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodyMedium,
+                color = customColors.primary
             )
         }
     }

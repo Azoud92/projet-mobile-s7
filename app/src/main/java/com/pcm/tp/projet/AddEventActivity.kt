@@ -5,17 +5,21 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.pcm.tp.projet.data.Activity
 import com.pcm.tp.projet.data.ActivityType
+import com.pcm.tp.projet.ui.theme.LocalCustomColors
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -44,13 +48,15 @@ class AddEventActivity : ComponentActivity() {
 
         setContent {
             val selectedDate = intent.getLongExtra("selectedDate", System.currentTimeMillis())
+            val primaryColor = intent.getIntExtra("primaryColor", LocalCustomColors.current.primary.toArgb())
+            val secondaryColor = intent.getIntExtra("secondaryColor", LocalCustomColors.current.secondary.toArgb())
+
             val animals by animalViewModel.animals.collectAsState(initial = emptyList())
             val especes by animalViewModel.especes.collectAsState(initial = emptyList())
             val animalsWithEspeces = animals.map { animal ->
                 val espece = especes.find { it.id == animal.especeId }?.name ?: ""
                 animal.id to "${animal.nom} ($espece)"
             }
-
             AddEventScreen(
                 selectedDate = selectedDate,
                 animalsWithEspeces = animalsWithEspeces,
@@ -70,7 +76,9 @@ class AddEventActivity : ComponentActivity() {
                 },
                 onCancel = {
                     finish()
-                }
+                },
+                primaryColor = primaryColor,
+                secondaryColor = secondaryColor
             )
         }
     }
@@ -93,7 +101,9 @@ fun AddEventScreen(
     onAnimalSelected: (Int) -> Unit,
     activityTypes: List<ActivityType>,
     onConfirm: (List<Activity>) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    primaryColor: Int,
+    secondaryColor: Int
 ) {
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
     var eventName by remember { mutableStateOf("") }
@@ -110,128 +120,181 @@ fun AddEventScreen(
     Scaffold(
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text("Ajouter une activité", style = MaterialTheme.typography.titleLarge) }
+                title = { Text("Ajouter une activité", style = MaterialTheme.typography.titleLarge, color = Color(primaryColor)) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(secondaryColor),
+                )
             )
         },
-        content = { padding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Nom de l'activité
-                TextField(
-                    value = eventName,
-                    onValueChange = { eventName = it },
-                    label = { Text("Nom de l'activité") },
-                    modifier = Modifier.fillMaxWidth()
+        containerColor = Color(primaryColor)
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Nom de l'activité
+            TextField(
+                value = eventName,
+                onValueChange = { eventName = it },
+                label = { Text("Nom de l'activité", color = Color(secondaryColor)) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = TextFieldDefaults.textFieldColors(
+                    containerColor = Color(secondaryColor).copy(alpha = 0.1f),
+                    focusedIndicatorColor = Color(primaryColor),
+                    unfocusedIndicatorColor = Color(secondaryColor),
+                    focusedTextColor = Color(secondaryColor),
+                    unfocusedTextColor = Color(secondaryColor)
+                )
+            )
+            // Date de début
+            val formattedStartDate = Instant.ofEpochMilli(startDate)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+                .format(dateFormatter)
+            Text(
+                "Date de début : $formattedStartDate",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color(secondaryColor)
+            )
+            DatePickerButton(
+                context = context,
+                selected = startDate,
+                onSelection = { startDate = it },
+                primaryColor = Color(primaryColor),
+                secondaryColor = Color(secondaryColor)
+            )
+            // Date de fin (optionnelle)
+            val formattedStopDate = stopDate?.format(dateFormatter) ?: "Non définie"
+            Text(
+                "Date de fin : $formattedStopDate",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color(secondaryColor)
+            )
+            DatePickerButton(
+                context = context,
+                selected = stopDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()
+                    ?.toEpochMilli()
+                    ?: System.currentTimeMillis(),
+                onSelection = { stop ->
+                    stopDate = Instant.ofEpochMilli(stop)
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                },
+                primaryColor = Color(primaryColor),
+                secondaryColor = Color(secondaryColor)
                 )
 
-                // Date de début
-                val formattedStartDate = Instant.ofEpochMilli(startDate)
-                    .atZone(ZoneId.systemDefault())
-                    .toLocalDate()
-                    .format(dateFormatter)
-                Text("Date de début : $formattedStartDate", style = MaterialTheme.typography.bodyLarge)
-                DatePickerButton(
-                    context = context,
-                    selected = startDate,
-                    onSelection = { startDate = it }
-                )
+            // Heure sélectionnée
+            val cal = Calendar.getInstance().apply { timeInMillis = time }
+            val formattedTime = String.format(
+                Locale.getDefault(),
+                "%02d:%02d",
+                cal.get(Calendar.HOUR_OF_DAY),
+                cal.get(Calendar.MINUTE)
+            )
+            Text(
+                "Heure : $formattedTime",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color(secondaryColor)
+            )
+            TimePickerButton(
+                context = context,
+                selectedTime = time,
+                onSelection = { time = it },
+                primaryColor = Color(primaryColor),
+                secondaryColor = Color(secondaryColor)
+            )
 
-                // Date de fin (optionnelle)
-                val formattedStopDate = stopDate?.format(dateFormatter) ?: "Non définie"
-                Text("Date de fin : $formattedStopDate", style = MaterialTheme.typography.bodyLarge)
-                DatePickerButton(
-                    context = context,
-                    selected = stopDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()?.toEpochMilli()
-                        ?: System.currentTimeMillis(),
-                    onSelection = { stop ->
-                        stopDate = Instant.ofEpochMilli(stop)
-                            .atZone(ZoneId.systemDefault())
-                            .toLocalDate()
-                    }
-                )
+            // Menu déroulant pour sélectionner un animal
+            Text(
+                "Sélectionner un animal",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color(secondaryColor)
+            )
+            DropdownField(
+                items = animalsWithEspeces.map { it.second },
+                selected = selectedAnimal?.second ?: "Sélectionner un animal",
+                onSelection = { selected ->
+                    selectedAnimal = animalsWithEspeces.firstOrNull { it.second == selected }
+                    selectedActivityType = null
+                    selectedAnimal?.first?.let(onAnimalSelected)
+                },
+                primaryColor = Color(primaryColor),
+                secondaryColor = Color(secondaryColor)
+            )
 
-                // Heure sélectionnée
-                val cal = Calendar.getInstance().apply { timeInMillis = time }
-                val formattedTime = String.format(
-                    Locale.getDefault(),
-                    "%02d:%02d",
-                    cal.get(Calendar.HOUR_OF_DAY),
-                    cal.get(Calendar.MINUTE)
-                )
-                Text("Heure : $formattedTime", style = MaterialTheme.typography.bodyLarge)
-                TimePickerButton(
-                    context = context,
-                    selectedTime = time,
-                    onSelection = { time = it }
-                )
+            // Menu déroulant pour sélectionner un type d'activité
+            Text(
+                "Sélectionner un type d'activité",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color(secondaryColor)
+            )
+            ActivityTypeDropdown(
+                activityTypes = if (selectedAnimal != null) activityTypes else emptyList(),
+                selected = selectedActivityType,
+                onSelection = { selectedActivityType = it },
+                primaryColor = Color(primaryColor),
+                secondaryColor = Color(secondaryColor)
+            )
 
-                // Menu déroulant pour sélectionner un animal
-                Text("Sélectionner un animal", style = MaterialTheme.typography.bodyLarge)
-                DropdownField(
-                    items = animalsWithEspeces.map { it.second },
-                    selected = selectedAnimal?.second ?: "Sélectionner un animal",
-                    onSelection = { selected ->
-                        selectedAnimal = animalsWithEspeces.firstOrNull { it.second == selected }
-                        selectedActivityType = null
-                        selectedAnimal?.first?.let(onAnimalSelected)
-                    }
-                )
-
-                // Menu déroulant pour sélectionner un type d'activité
-                Text("Sélectionner un type d'activité", style = MaterialTheme.typography.bodyLarge)
-                ActivityTypeDropdown(
-                    activityTypes = if (selectedAnimal != null) activityTypes else emptyList(),
-                    selected = selectedActivityType,
-                    onSelection = { selectedActivityType = it }
-                )
-
-                // Menu déroulant pour sélectionner la périodicité
-                Text("Périodicité", style = MaterialTheme.typography.bodyLarge)
-                DropdownField(
-                    items = periodicityOptions,
-                    selected = schedule,
-                    onSelection = { schedule = it }
-                )
+            // Menu déroulant pour sélectionner la périodicité
+            Text(
+                "Périodicité",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color(secondaryColor)
+            )
+            DropdownField(
+                items = periodicityOptions,
+                selected = schedule,
+                onSelection = { schedule = it },
+                primaryColor = Color(primaryColor),
+                secondaryColor = Color(secondaryColor)
+            )
 
                 // Boutons Annuler et Confirmer
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Button(
+                    onClick = { onCancel() },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(secondaryColor)
+                    )
                 ) {
-                    Button(onClick = { onCancel() }, modifier = Modifier.weight(1f)) {
-                        Text("Annuler")
-                    }
+                    Text("Annuler", color = Color(primaryColor))
+                }
 
-                    Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(16.dp))
 
-                    Button(
-                        onClick = {
-                            if (eventName.isNotBlank() && selectedAnimal != null && selectedActivityType != null) {
-                                val activities = generateActivities(
-                                    eventName = eventName,
-                                    schedule = schedule,
-                                    startDate = startDate,
-                                    stopDate = stopDate,
-                                    time = time,
-                                    animalId = selectedAnimal!!.first,
-                                    activityTypeId = selectedActivityType!!.id
-                                )
-                                onConfirm(activities)
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Confirmer")
-                    }
+                Button(
+                    onClick = {
+                        if (eventName.isNotBlank() && selectedAnimal != null && selectedActivityType != null) {
+                            val activities = generateActivities(
+                                eventName = eventName,
+                                schedule = schedule,
+                                startDate = startDate,
+                                stopDate = stopDate,
+                                time = time,
+                                animalId = selectedAnimal!!.first,
+                                activityTypeId = selectedActivityType!!.id
+                            )
+                            onConfirm(activities)
+                        } },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(secondaryColor)
+                    )
+                ) {
+                    Text("Confirmer", color = Color(primaryColor))
                 }
             }
         }
-    )
+    }
 }
 
 /**
@@ -297,7 +360,9 @@ fun generateActivities(
 fun DropdownField(
     items: List<String>,
     selected: String,
-    onSelection: (String) -> Unit
+    onSelection: (String) -> Unit,
+    primaryColor: Color,
+    secondaryColor: Color
 ) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -307,20 +372,28 @@ fun DropdownField(
         TextField(
             value = selected,
             onValueChange = {},
-            label = { Text("Sélectionnez une option") },
+            label = { Text("Sélectionnez une option", color = secondaryColor) },
             readOnly = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor()
-                .clickable { expanded = true }
+                .clickable { expanded = true },
+            colors = TextFieldDefaults.textFieldColors(
+                containerColor = secondaryColor.copy(alpha = 0.1f),
+                focusedIndicatorColor = primaryColor,
+                unfocusedIndicatorColor = secondaryColor,
+                focusedTextColor = secondaryColor,
+                unfocusedTextColor = secondaryColor
+            )
         )
         ExposedDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(secondaryColor)
         ) {
             items.forEach { item ->
                 DropdownMenuItem(
-                    text = { Text(item) },
+                    text = { Text(item, color = primaryColor) },
                     onClick = {
                         onSelection(item)
                         expanded = false
@@ -341,7 +414,9 @@ fun DropdownField(
 fun DatePickerButton(
     context: Context,
     selected: Long,
-    onSelection: (Long) -> Unit
+    onSelection: (Long) -> Unit,
+    primaryColor: Color,
+    secondaryColor: Color
 ) {
     val calendar = Calendar.getInstance().apply { timeInMillis = selected }
     val year = calendar.get(Calendar.YEAR)
@@ -359,8 +434,13 @@ fun DatePickerButton(
         day
     )
 
-    Button(onClick = { datePickerDialog.show() }) {
-        Text("Sélectionner la date")
+    Button(
+        onClick = { datePickerDialog.show() },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = secondaryColor
+        )
+    ){
+        Text("Sélectionner la date", color = primaryColor)
     }
 }
 
@@ -374,7 +454,9 @@ fun DatePickerButton(
 fun TimePickerButton(
     context: Context,
     selectedTime: Long,
-    onSelection: (Long) -> Unit
+    onSelection: (Long) -> Unit,
+    primaryColor: Color,
+    secondaryColor: Color
 ) {
     val cal = Calendar.getInstance().apply {
         timeInMillis = selectedTime
@@ -394,8 +476,13 @@ fun TimePickerButton(
         true
     )
 
-    Button(onClick = { timePickerDialog.show() }) {
-        Text("Sélectionner l'heure")
+    Button(
+        onClick = { timePickerDialog.show() },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = secondaryColor
+        )
+    ) {
+        Text("Sélectionner l'heure", color = primaryColor)
     }
 }
 
@@ -410,31 +497,42 @@ fun TimePickerButton(
 fun ActivityTypeDropdown(
     activityTypes: List<ActivityType>,
     selected: ActivityType?,
-    onSelection: (ActivityType) -> Unit
+    onSelection: (ActivityType) -> Unit,
+    primaryColor: Color,
+    secondaryColor: Color
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     ExposedDropdownMenuBox(
         expanded = expanded,
-        onExpandedChange = { expanded = !expanded }
+        onExpandedChange = { expanded = !expanded },
+
     ) {
         TextField(
             value = selected?.name ?: "Sélectionner un type d'activité",
             onValueChange = {},
-            label = { Text("Type d'activité") },
+            label = { Text("Type d'activité", color = secondaryColor) },
             readOnly = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor()
-                .clickable { expanded = true }
+                .clickable { expanded = true },
+            colors = TextFieldDefaults.textFieldColors(
+                containerColor = secondaryColor.copy(alpha = 0.1f),
+                focusedIndicatorColor = primaryColor,
+                unfocusedIndicatorColor = secondaryColor,
+                focusedTextColor = secondaryColor,
+                unfocusedTextColor = secondaryColor
+            )
         )
         ExposedDropdownMenu(
             expanded = expanded,
-            onDismissRequest = { expanded = false }
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(secondaryColor)
         ) {
             activityTypes.forEach { activityType ->
                 DropdownMenuItem(
-                    text = { Text(activityType.name) },
+                    text = { Text(activityType.name, color = primaryColor) },
                     onClick = {
                         onSelection(activityType)
                         expanded = false
@@ -443,20 +541,4 @@ fun ActivityTypeDropdown(
             }
         }
     }
-}
-
-/**
- * Prévisualisation de l'écran d'ajout d'événement.
- */
-@Preview
-@Composable
-fun PreviewAddEventScreen() {
-    AddEventScreen(
-        selectedDate = System.currentTimeMillis(),
-        animalsWithEspeces = emptyList(),
-        activityTypes = emptyList(),
-        onAnimalSelected = {},
-        onConfirm = {},
-        onCancel = {}
-    )
 }

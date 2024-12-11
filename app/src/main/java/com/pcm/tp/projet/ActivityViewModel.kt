@@ -9,6 +9,7 @@ import com.pcm.tp.projet.data.Espece
 import com.pcm.tp.projet.data.EspeceActivityRelation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -27,7 +28,7 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
     /**
      * Liste des activités.
      */
-    val activities: Flow<List<Activity>> = _activities
+    val activities: StateFlow<List<Activity>> = _activities
 
     private val _activityTypes = MutableStateFlow<List<ActivityType>>(emptyList())
 
