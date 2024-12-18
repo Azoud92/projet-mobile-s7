@@ -8,13 +8,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
 import com.pcm.tp.projet.data.Activity
@@ -111,6 +113,7 @@ fun AddEventScreen(
     var startDate by remember { mutableLongStateOf(selectedDate) }
     var stopDate by remember { mutableStateOf<LocalDate?>(null) }
     var time by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableIntStateOf(60) }
     var selectedAnimal by remember { mutableStateOf(animalsWithEspeces.firstOrNull()) }
     var selectedActivityType by remember { mutableStateOf<ActivityType?>(null) }
 
@@ -149,43 +152,68 @@ fun AddEventScreen(
                     unfocusedTextColor = Color(secondaryColor)
                 )
             )
-            // Date de début
-            val formattedStartDate = Instant.ofEpochMilli(startDate)
-                .atZone(ZoneId.systemDefault())
-                .toLocalDate()
-                .format(dateFormatter)
-            Text(
-                "Date de début : $formattedStartDate",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color(secondaryColor)
-            )
-            DatePickerButton(
-                context = context,
-                selected = startDate,
-                onSelection = { startDate = it },
-                primaryColor = Color(primaryColor),
-                secondaryColor = Color(secondaryColor)
-            )
-            // Date de fin (optionnelle)
-            val formattedStopDate = stopDate?.format(dateFormatter) ?: "Non définie"
-            Text(
-                "Date de fin : $formattedStopDate",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color(secondaryColor)
-            )
-            DatePickerButton(
-                context = context,
-                selected = stopDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()
-                    ?.toEpochMilli()
-                    ?: System.currentTimeMillis(),
-                onSelection = { stop ->
-                    stopDate = Instant.ofEpochMilli(stop)
+
+            Row (
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column (horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Date de début
+                    val formattedStartDate = Instant.ofEpochMilli(startDate)
                         .atZone(ZoneId.systemDefault())
                         .toLocalDate()
-                },
-                primaryColor = Color(primaryColor),
-                secondaryColor = Color(secondaryColor)
-                )
+                        .format(dateFormatter)
+                    Text(
+                        "Date de début : ",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(secondaryColor)
+                    )
+                    Text(
+                        formattedStartDate,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(secondaryColor)
+                    )
+                    DatePickerButton(
+                        context = context,
+                        selected = startDate,
+                        onSelection = { startDate = it },
+                        primaryColor = Color(primaryColor),
+                        secondaryColor = Color(secondaryColor)
+                    )
+                }
+
+                Column (horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Date de fin (optionnelle)
+                    val formattedStopDate = stopDate?.format(dateFormatter) ?: "Non définie"
+                    Text(
+                        "Date de fin : ",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(secondaryColor)
+                    )
+                    Text(
+                        formattedStopDate,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(secondaryColor)
+                    )
+
+                    DatePickerButton(
+                        context = context,
+                        selected = stopDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()
+                            ?.toEpochMilli()
+                            ?: System.currentTimeMillis(),
+                        onSelection = { stop ->
+                            stopDate = Instant.ofEpochMilli(stop)
+                                .atZone(ZoneId.systemDefault())
+                                .toLocalDate()
+                        },
+                        primaryColor = Color(primaryColor),
+                        secondaryColor = Color(secondaryColor)
+                    )
+                }
+            }
 
             // Heure sélectionnée
             val cal = Calendar.getInstance().apply { timeInMillis = time }
@@ -195,18 +223,46 @@ fun AddEventScreen(
                 cal.get(Calendar.HOUR_OF_DAY),
                 cal.get(Calendar.MINUTE)
             )
-            Text(
-                "Heure : $formattedTime",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Color(secondaryColor)
+            Row (
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    TimePickerButton(
+                        context = context,
+                        selectedTime = time,
+                        onSelection = { time = it },
+                        primaryColor = Color(primaryColor),
+                        secondaryColor = Color(secondaryColor)
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text(
+                        "Heure : $formattedTime",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = Color(secondaryColor)
+                    )
+                }
+            }
+
+            TextField(
+                value = duration.toString(),
+                onValueChange = { duration = it.toIntOrNull() ?: 0 },
+                label = { Text("Durée (minutes)") },
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
+                colors = TextFieldDefaults.textFieldColors(
+                    containerColor = Color(secondaryColor).copy(alpha = 0.1f),
+                    focusedIndicatorColor = Color(primaryColor),
+                    unfocusedIndicatorColor = Color(secondaryColor),
+                    focusedTextColor = Color(secondaryColor),
+                    unfocusedTextColor = Color(secondaryColor)
+                )
             )
-            TimePickerButton(
-                context = context,
-                selectedTime = time,
-                onSelection = { time = it },
-                primaryColor = Color(primaryColor),
-                secondaryColor = Color(secondaryColor)
-            )
+
 
             // Menu déroulant pour sélectionner un animal
             Text(
@@ -254,6 +310,8 @@ fun AddEventScreen(
                 secondaryColor = Color(secondaryColor)
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
+
                 // Boutons Annuler et Confirmer
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -280,6 +338,7 @@ fun AddEventScreen(
                                 startDate = startDate,
                                 stopDate = stopDate,
                                 time = time,
+                                duration = duration.toLong(),
                                 animalId = selectedAnimal!!.first,
                                 activityTypeId = selectedActivityType!!.id
                             )
@@ -314,6 +373,7 @@ fun generateActivities(
     startDate: Long,
     stopDate: LocalDate?,
     time: Long,
+    duration: Long,
     animalId: Int,
     activityTypeId: Int
 ): List<Activity> {
@@ -333,8 +393,8 @@ fun generateActivities(
             Activity(
                 name = eventName,
                 schedule = schedule,
-                startDate = currentDate.atStartOfDay(ZoneId.systemDefault()).toEpochSecond() * 1000,
-                stopDate = endDateLocal.atStartOfDay(ZoneId.systemDefault()).toEpochSecond() * 1000,
+                date = currentDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                duration = duration,
                 time = time,
                 animalId = animalId,
                 activityType = activityTypeId

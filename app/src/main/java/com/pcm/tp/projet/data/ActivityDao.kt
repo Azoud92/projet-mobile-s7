@@ -18,7 +18,7 @@ interface ActivityDao {
      * @return L'identifiant de l'activité insérée.
      */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertActivity(activity: Activity): Long
+    suspend fun insertActivity(activity: Activity)
 
     /**
      * Récupère toutes les activités de la base de données.

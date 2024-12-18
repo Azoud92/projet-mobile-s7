@@ -11,6 +11,7 @@ class AppPreferences(context: Context) {
 
     var primaryColor by mutableStateOf(Color(preferences.getInt("primaryColor", Color.Blue.toArgb())))
     var secondaryColor by mutableStateOf(Color(preferences.getInt("secondaryColor", Color.Gray.toArgb())))
+    var notificationsEnabled by mutableStateOf(preferences.getBoolean("notificationsEnabled", true))
 
     fun updatePrimaryColor(color: Color) {
         primaryColor = color
@@ -20,6 +21,11 @@ class AppPreferences(context: Context) {
     fun updateSecondaryColor(color: Color) {
         secondaryColor = color
         preferences.edit().putInt("secondaryColor", color.toArgb()).apply()
+    }
+
+    fun updateNotificationsEnabled(enabled: Boolean) {
+        notificationsEnabled = enabled
+        preferences.edit().putBoolean("notificationsEnabled", enabled).apply()
     }
 
 }

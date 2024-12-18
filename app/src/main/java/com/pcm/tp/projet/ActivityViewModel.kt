@@ -7,6 +7,7 @@ import com.pcm.tp.projet.data.ActivityDao
 import com.pcm.tp.projet.data.ActivityType
 import com.pcm.tp.projet.data.Espece
 import com.pcm.tp.projet.data.EspeceActivityRelation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,7 +29,7 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
     /**
      * Liste des activités.
      */
-    val activities: StateFlow<List<Activity>> = _activities
+    val activities:  StateFlow<List<Activity>> get() = _activities
 
     private val _activityTypes = MutableStateFlow<List<ActivityType>>(emptyList())
 
@@ -171,6 +172,13 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
 
             // On insère le tout
             defaultRelations.forEach { activityDao.insertEspeceActivityRelation(it) }
+        }
+    }
+
+    fun loadActivities() {
+        viewModelScope.launch {
+            delay(500)
+            _activities.value = activityDao.getAllActivities()
         }
     }
 

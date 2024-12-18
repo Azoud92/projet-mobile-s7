@@ -35,9 +35,9 @@ data class Activity (
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val schedule: String,
-    val startDate: Long,
-    val stopDate: Long?,
+    val date : Long,
     val time: Long,
+    val duration: Long, // Durée de l'activité en minutes
     val animalId: Int,
     val activityType: Int
 )

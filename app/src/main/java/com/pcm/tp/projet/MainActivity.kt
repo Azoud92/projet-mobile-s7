@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -126,6 +125,7 @@ fun InitEcran(
     ) { paddingValues ->
         NavHost(navController, startDestination = "Animaux", modifier = Modifier.padding(paddingValues)) {
             composable("Animaux") {
+                activityViewModel.loadActivities()
                 EcranAccueil(
                     viewModel = viewModel,
                     pickImageLauncher = pickImageLauncher,
@@ -135,7 +135,8 @@ fun InitEcran(
                 )
             }
             composable("Activités") {
-                ActivitiesScreen(preferences)
+                activityViewModel.loadActivities()
+                ActivitiesScreen(preferences, activityViewModel.activities.collectAsState().value)
             }
             composable("Paramètres") {
                 SettingsScreen(preferences)

@@ -10,7 +10,7 @@ import androidx.room.RoomDatabase
  * La classe contient les entités Espece, Animal, Activity, ActivityType et EspeceActivityRelation.
  * Elle contient aussi les DAO AnimalDao et ActivityDao.
  */
-@Database(entities = [Espece::class, Animal::class, Activity::class, ActivityType::class, EspeceActivityRelation::class], version = 1)
+@Database(entities = [Espece::class, Animal::class, Activity::class, ActivityType::class, EspeceActivityRelation::class], version = 2)
 abstract class AppDB : RoomDatabase() {
 
     /**

@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -18,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pcm.tp.projet.data.Activity
@@ -39,8 +37,6 @@ fun AnimalDetailsScreen(
 ) {
     val animals by viewModel.animals.collectAsState(initial = emptyList())
     val activities by activityViewModel.activities.collectAsState(initial = emptyList())
-
-    /* TODO: Activités non affichés tant quon relance pas l'application */
 
     val animal = animals.find { it.id == animalId }
     val animalActivities = activities.filter { it.animalId == animalId }
@@ -75,19 +71,25 @@ fun AnimalDetailsScreen(
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Activités associées",
+                text = "Prochaines activités",
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.padding(bottom = 8.dp),
                 color = customColors.secondary
             )
             LazyColumn {
-                items(animalActivities) { activity ->
-                    ActivityItem(
-                        activity = activity,
-                        onDelete = { activityToDelete -> activityViewModel.deleteActivity(activityToDelete)
-                    })
+                items(animalActivities.sortedWith(compareBy({ it.date }, { it.time }))) { activity ->
+                    // On affiche seulement les activités futures
+                    if (activity.date >= Instant.now().toEpochMilli() || (activity.date == Instant.now().toEpochMilli() && activity.time + (activity.duration * 60 * 1000) > Instant.now().toEpochMilli())) {
+                        ActivityItem(
+                            activity = activity,
+                            onDelete = { activityToDelete ->
+                                activityViewModel.deleteActivity(activityToDelete)
+                            }
+                        )
+                    }
                 }
             }
+
         }
     }
 }
@@ -166,6 +168,9 @@ fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
 
     val customColors = LocalCustomColors.current
 
+    val endTime = Instant.ofEpochMilli(activity.time + (activity.duration * 60 * 1000))
+        .atZone(ZoneId.systemDefault())
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -193,14 +198,15 @@ fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
                 }
             }
             Text(
-                text = "Date : ${dateFormatter.format(Instant.ofEpochMilli(activity.startDate))}",
+                text = "Date : ${dateFormatter.format(Instant.ofEpochMilli(activity.date))}",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(bottom = 4.dp),
                 color = customColors.primary
             )
             Text(
-                text = "Heure : ${timeFormatter.format(Instant.ofEpochMilli(activity.time))}",
+                text = "De ${timeFormatter.format(Instant.ofEpochMilli(activity.time))} à ${timeFormatter.format(endTime.toInstant())}",
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(bottom = 4.dp),
                 color = customColors.primary
             )
         }
