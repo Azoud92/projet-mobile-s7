@@ -30,6 +30,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
@@ -432,15 +433,22 @@ fun AnimalInputDialog(
                 }
                 imageUri?.let {
                     Spacer(modifier = Modifier.height(16.dp))
-                    val source = ImageDecoder.createSource(context.contentResolver, it)
-                    val bitmap = ImageDecoder.decodeBitmap(source)
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = "Aperçu de l'image",
+                    Box(
                         modifier = Modifier
-                            .size(100.dp)
+                            .size(120.dp)
+                            .background(customColors.secondary.copy(alpha = 0.3f))
                             .padding(8.dp)
-                    )
+                    ) {
+                        val source = ImageDecoder.createSource(context.contentResolver, it)
+                        val bitmap = ImageDecoder.decodeBitmap(source)
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Aperçu de l'image",
+                            modifier = Modifier
+                                .fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
                 }
             }
         },

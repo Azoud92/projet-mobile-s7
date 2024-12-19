@@ -1,11 +1,11 @@
 package com.pcm.tp.projet
 
-import android.util.Log
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
@@ -15,8 +15,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pcm.tp.projet.data.Activity
@@ -40,7 +42,6 @@ fun AnimalDetailsScreen(
 
     val animal = animals.find { it.id == animalId }
     val animalActivities = activities.filter { it.animalId == animalId }
-    Log.d("AnimalDetailsScreen", "Animal: $animal, Activities: $animalActivities")
 
     val customColors = LocalCustomColors.current
     Scaffold(
@@ -76,16 +77,44 @@ fun AnimalDetailsScreen(
                 modifier = Modifier.padding(bottom = 8.dp),
                 color = customColors.secondary
             )
-            LazyColumn {
-                items(animalActivities.sortedWith(compareBy({ it.date }, { it.time }))) { activity ->
-                    // On affiche seulement les activités futures
-                    if (activity.date >= Instant.now().toEpochMilli() || (activity.date == Instant.now().toEpochMilli() && activity.time + (activity.duration * 60 * 1000) > Instant.now().toEpochMilli())) {
-                        ActivityItem(
-                            activity = activity,
-                            onDelete = { activityToDelete ->
-                                activityViewModel.deleteActivity(activityToDelete)
-                            }
+            if (animalActivities.isEmpty()) {
+                // Affiche un message lorsqu'il n'y a pas d'activités
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Aucune activité prochainement.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = customColors.secondary
+                    )
+                }
+            } else {
+                LazyColumn {
+                    items(
+                        animalActivities.sortedWith(
+                            compareBy(
+                                { it.date },
+                                { it.time })
                         )
+                    ) { activity ->
+                        // On affiche seulement les activités futures ou pas terminées
+                        val now = Instant.now().toEpochMilli()
+                        val activityStartTime =
+                            activity.date + activity.time // Temps de début en millisecondes
+                        val activityEndTime =
+                            activityStartTime + (activity.duration * 60 * 1000) // Temps de fin en millisecondes
+
+                        if (now <= activityEndTime) {
+                            ActivityItem(
+                                activity = activity,
+                                onDelete = { activityToDelete ->
+                                    activityViewModel.deleteActivity(activityToDelete)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -93,6 +122,7 @@ fun AnimalDetailsScreen(
         }
     }
 }
+
 @Composable
 fun AnimalIdentityCard(animal: Animal, viewModel: AnimalViewModel) {
     val espece = viewModel.especes.collectAsState(initial = emptyList()).value
@@ -127,7 +157,9 @@ fun AnimalIdentityCard(animal: Animal, viewModel: AnimalViewModel) {
                             contentDescription = "Photo de ${animal.nom}",
                             modifier = Modifier
                                 .size(120.dp)
-                                .padding(8.dp)
+                                .clip(CircleShape)
+                                .background(customColors.primary.copy(alpha = 0.1f)),
+                            contentScale = ContentScale.Crop
                         )
                     } else {
                         Text("Impossible de charger l'image.", color = Color.Red)
@@ -200,13 +232,11 @@ fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
             Text(
                 text = "Date : ${dateFormatter.format(Instant.ofEpochMilli(activity.date))}",
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(bottom = 4.dp),
                 color = customColors.primary
             )
             Text(
                 text = "De ${timeFormatter.format(Instant.ofEpochMilli(activity.time))} à ${timeFormatter.format(endTime.toInstant())}",
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(bottom = 4.dp),
                 color = customColors.primary
             )
         }

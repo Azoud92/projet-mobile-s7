@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.times
 import com.pcm.tp.projet.data.Activity
 import java.time.DayOfWeek
 import java.time.Instant
@@ -111,7 +110,7 @@ fun Calendar(
                 modifier = Modifier.padding(start = 16.dp)
             )
 
-            AfficheActivities(activitiesForSelectedDate)
+            AfficheActivities(activitiesForSelectedDate, selectedDate)
         }
 
         // Bouton pour ajouter une activité
@@ -135,11 +134,11 @@ fun Calendar(
 
 
 @Composable
-fun AfficheActivities(activities: List<Activity>) {
+fun AfficheActivities(activities: List<Activity>, selectedDate: LocalDate) {
     val currentTime = System.currentTimeMillis()
     val now = Instant.ofEpochMilli(currentTime).atZone(ZoneId.systemDefault()).toLocalTime()
 
-    val hours = (0..23).map { it }
+    val hours = (0..24).map { it }
     val sortedActivities = activities.sortedBy { it.time }
 
     LazyColumn(
@@ -157,12 +156,14 @@ fun AfficheActivities(activities: List<Activity>) {
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.Top
             ) {
+
+                val text = if (hour == 24) "00:00" else "${if (hour < 10) "0" else ""}$hour:00"
                 Text(
-                    text = "${if (hour < 10) "0" else ""}$hour:00",
+                    text = text,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .width(60.dp)
-                        .align(Alignment.CenterVertically),
+                        .align(Alignment.Bottom),
                     textAlign = TextAlign.End
                 )
 
@@ -176,15 +177,15 @@ fun AfficheActivities(activities: List<Activity>) {
                             .atZone(ZoneId.systemDefault()).toLocalTime().hour
                         val endHour = Instant.ofEpochMilli(activity.time + activity.duration * 60 * 1000)
                             .atZone(ZoneId.systemDefault()).toLocalTime().hour
-                        startHour == hour || (startHour < hour && endHour >= hour)
+                        startHour == hour - 1 || (startHour < hour-1 && endHour > hour-1)
                     }.forEach { activity ->
-                        ActivityBlock(activity, currentTime)
+                        ActivityBlock(activity)
                     }
                 }
             }
 
             // Ligne pour montrer l'heure actuelle
-            if (hour == now.hour) {
+            if (hour-1 == now.hour && selectedDate == LocalDate.now()) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -200,7 +201,7 @@ fun AfficheActivities(activities: List<Activity>) {
  * Bloc représentant une activité.
  */
 @Composable
-fun ActivityBlock(activity: Activity, currentTime: Long) {
+fun ActivityBlock(activity: Activity) {
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
     val endTimeMillis = activity.time + activity.duration * 60 * 1000
 
