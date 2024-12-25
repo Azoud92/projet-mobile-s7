@@ -71,6 +71,17 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
     }
 
     /**
+     * Supprime toutes les activités appartenant au même groupe de récurrence.
+     * @param groupId L'identifiant du groupe de récurrence.
+     */
+    fun deleteAllActivitiesByRecurrenceGroupId(groupId: Int) {
+        viewModelScope.launch {
+            activityDao.deleteActivitiesByRecurrenceGroupId(groupId)
+            _activities.value = activityDao.getAllActivities()
+        }
+    }
+
+    /**
      * Récupère les types d'activités pour une espèce donnée.
      * @param especeId L'identifiant de l'espèce.
      */

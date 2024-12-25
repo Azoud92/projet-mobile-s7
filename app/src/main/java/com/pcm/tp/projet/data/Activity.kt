@@ -14,6 +14,7 @@ import androidx.room.PrimaryKey
  * @property time Heure de l'activité
  * @property animalId Identifiant de l'animal concerné par l'activité
  * @property activityType Identifiant du type d'activité
+ * @property recurrenceGroupId Identifiant du groupe de récurrence de l'activité (pour supprimer toutes les activités récurrentes en une fois)
  */
 @Entity(
     foreignKeys = [
@@ -39,5 +40,6 @@ data class Activity (
     val time: Long,
     val duration: Long, // Durée de l'activité en minutes
     val animalId: Int,
-    val activityType: Int
+    val activityType: Int,
+    val recurrenceGroupId : Int? = null
 )

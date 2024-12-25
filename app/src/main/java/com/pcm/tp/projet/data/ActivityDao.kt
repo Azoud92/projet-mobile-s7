@@ -21,6 +21,28 @@ interface ActivityDao {
     suspend fun insertActivity(activity: Activity)
 
     /**
+     * Obtient le prochain identifiant unique pour un groupe de récurrence.
+     * @return Le prochain recurrenceGroupId disponible.
+     */
+    @Query("SELECT MAX(recurrenceGroupId) FROM Activity")
+    suspend fun getMaxRecurrenceGroupId(): Int?
+
+    /**
+     * Récupère toutes les activités associées à un recurrenceGroupId donné.
+     * @param groupId L'identifiant du groupe de récurrence.
+     * @return La liste des activités du groupe.
+     */
+    @Query("SELECT * FROM Activity WHERE recurrenceGroupId = :groupId")
+    suspend fun getActivitiesByRecurrenceGroupId(groupId: Int): List<Activity>
+
+    /**
+     * Supprime toutes les activités associées à un groupe de récurrence donné.
+     * @param groupId L'identifiant du groupe de récurrence.
+     */
+    @Query("DELETE FROM Activity WHERE recurrenceGroupId = :groupId")
+    suspend fun deleteActivitiesByRecurrenceGroupId(groupId: Int)
+
+    /**
      * Récupère toutes les activités de la base de données.
      * @return La liste des activités.
      */

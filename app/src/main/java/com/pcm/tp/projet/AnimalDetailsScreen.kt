@@ -5,14 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +49,7 @@ fun AnimalDetailsScreen(
 
     val animal = animals.find { it.id == animalId }
     val animalActivities = activities.filter { it.animalId == animalId }
+    val groupedActivities = groupActivities(animalActivities)
 
     val customColors = LocalCustomColors.current
     Scaffold(
@@ -61,64 +69,76 @@ fun AnimalDetailsScreen(
         },
         contentWindowInsets = WindowInsets(0) // Supprime le padding par défaut
     ) { paddingValues ->
-        Column(
+        LazyColumn(
             modifier = Modifier
-                .padding(paddingValues)
                 .fillMaxSize()
                 .background(customColors.primary)
+                .padding(paddingValues) // Padding global pour le contenu
         ) {
-            animal?.let {
-                AnimalIdentityCard(animal = it, viewModel = viewModel)
+            // Section : Carte d'identité de l'animal
+            item {
+                animal?.let {
+                    AnimalIdentityCard(animal = it, viewModel = viewModel)
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                text = "Prochaines activités",
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(bottom = 8.dp),
-                color = customColors.secondary
-            )
-            if (animalActivities.isEmpty()) {
-                // Affiche un message lorsqu'il n'y a pas d'activités
-                Box(
+
+            // Section : Titre "Prochaines activités"
+            item {
+                Text(
+                    text = "Prochaines activités",
+                    style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "Aucune activité prochainement.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = customColors.secondary
-                    )
+                        .padding(horizontal = 16.dp, vertical = 8.dp), // Padding pour centrer le titre
+                    color = customColors.secondary
+                )
+            }
+
+            // Section : Message si aucune activité
+            if (animalActivities.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Aucune activité prochainement.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = customColors.secondary
+                        )
+                    }
                 }
             } else {
-                LazyColumn {
-                    items(
-                        animalActivities.sortedWith(
-                            compareBy(
-                                { it.date },
-                                { it.time })
-                        )
-                    ) { activity ->
-                        // On affiche seulement les activités futures ou pas terminées
-                        val now = Instant.now().toEpochMilli()
-                        val activityStartTime =
-                            activity.date + activity.time // Temps de début en millisecondes
-                        val activityEndTime =
-                            activityStartTime + (activity.duration * 60 * 1000) // Temps de fin en millisecondes
-
-                        if (now <= activityEndTime) {
+                // Section : Liste des activités
+                groupedActivities.forEach { (recurrenceGroupId, activities) ->
+                    if (recurrenceGroupId != null) {
+                        item {
+                            RecurrenceGroupItem(
+                                activities = activities,
+                                onDeleteSingle = { activity ->
+                                    activityViewModel.deleteActivity(activity)
+                                },
+                                onDeleteAll = {
+                                    activityViewModel.deleteAllActivitiesByRecurrenceGroupId(recurrenceGroupId)
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp) // Padding autour du groupe
+                            )
+                        }
+                    } else {
+                        items(activities) { activity ->
                             ActivityItem(
                                 activity = activity,
                                 onDelete = { activityToDelete ->
                                     activityViewModel.deleteActivity(activityToDelete)
-                                }
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp) // Padding autour des activités individuelles
                             )
                         }
                     }
                 }
             }
-
         }
     }
 }
@@ -194,7 +214,7 @@ fun AnimalIdentityCard(animal: Animal, viewModel: AnimalViewModel) {
 }
 
 @Composable
-fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
+fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit, modifier: Modifier = Modifier) {
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault())
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
@@ -204,7 +224,7 @@ fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
         .atZone(ZoneId.systemDefault())
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         elevation = CardDefaults.cardElevation(4.dp),
@@ -213,7 +233,9 @@ fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
         )
     ) {
         Column(
-            modifier = Modifier.padding(16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -241,4 +263,67 @@ fun ActivityItem(activity: Activity, onDelete: (Activity) -> Unit) {
             )
         }
     }
+}
+
+@Composable
+fun RecurrenceGroupItem(
+    activities: List<Activity>,
+    onDeleteSingle: (Activity) -> Unit,
+    onDeleteAll: () -> Unit,
+    modifier: Modifier = Modifier // Paramètre pour personnaliser le Modifier
+) {
+    val customColors = LocalCustomColors.current
+    var expanded by remember { mutableStateOf(false) }
+
+    val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy").withZone(ZoneId.systemDefault())
+    val startDate = activities.minByOrNull { it.date }?.date?.let { dateFormatter.format(Instant.ofEpochMilli(it)) }
+    val endDate = activities.maxByOrNull { it.date }?.date?.let { dateFormatter.format(Instant.ofEpochMilli(it)) }
+    val activityName = activities.firstOrNull()?.name ?: "Activité"
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp), // Applique les marges verticales par défaut
+        elevation = CardDefaults.cardElevation(4.dp),
+        colors = CardDefaults.cardColors(containerColor = customColors.secondary)
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp), // Padding interne pour le contenu du groupe
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "$activityName (du $startDate au $endDate)",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                    color = customColors.primary
+                )
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = "Afficher/Cacher",
+                        tint = customColors.primary
+                    )
+                }
+                IconButton(onClick = onDeleteAll) {
+                    Icon(imageVector = Icons.Default.Delete, contentDescription = "Supprimer tout", tint = customColors.primary)
+                }
+            }
+            if (expanded) {
+                activities.forEach { activity ->
+                    ActivityItem(
+                        activity = activity,
+                        onDelete = { onDeleteSingle(activity) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+fun groupActivities(activities: List<Activity>): Map<Int?, List<Activity>> {
+    return activities.groupBy { it.recurrenceGroupId }
 }
