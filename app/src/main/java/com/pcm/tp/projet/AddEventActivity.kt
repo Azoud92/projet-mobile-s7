@@ -1,10 +1,17 @@
 package com.pcm.tp.projet
 
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,8 +28,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import com.pcm.tp.projet.data.Activity
 import com.pcm.tp.projet.data.ActivityType
 import com.pcm.tp.projet.ui.theme.LocalCustomColors
@@ -33,13 +44,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /**
  * Activité d'ajout d'événements.
  * Permet d'ajouter des activités pour un animal à une date donnée.
  * @constructor Crée l'activité.
  */
-class AddEventActivity : ComponentActivity() {
+class AddEventActivity() : ComponentActivity() {
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -57,6 +71,7 @@ class AddEventActivity : ComponentActivity() {
             val selectedDate = intent.getLongExtra("selectedDate", System.currentTimeMillis())
             val primaryColor = intent.getIntExtra("primaryColor", LocalCustomColors.current.primary.toArgb())
             val secondaryColor = intent.getIntExtra("secondaryColor", LocalCustomColors.current.secondary.toArgb())
+            val globalNotifsEnabled = intent.getBooleanExtra("globalsNotifsEnabled", false)
 
             val animals by animalViewModel.animals.collectAsState(initial = emptyList())
             val especes by animalViewModel.especes.collectAsState(initial = emptyList())
@@ -75,7 +90,7 @@ class AddEventActivity : ComponentActivity() {
                     }
                 },
                 activityTypes = activityViewModel.activityTypes.collectAsState(initial = emptyList()).value,
-                onConfirm = { activities ->
+                onConfirm = { activities, enableNotifications, selectedAnimal, selectedActivityType ->
                     activityViewModel.viewModelScope.launch {
                         val recurrenceGroupId = if (activities.any { it.schedule != "unique" }) {
                             activityDao.getMaxRecurrenceGroupId()?.plus(1) ?: 1
@@ -86,6 +101,18 @@ class AddEventActivity : ComponentActivity() {
                         activities.forEach { activity ->
                             val activityWithGroup = activity.copy(recurrenceGroupId = recurrenceGroupId)
                             activityViewModel.addActivity(activityWithGroup)
+
+                            if (enableNotifications) {
+                                val animalName = selectedAnimal?.second ?: "Animal"
+                                val activityTypeName = selectedActivityType?.name ?: "Type d'activité"
+                                scheduleNotification(
+                                    this@AddEventActivity,
+                                    activityWithGroup,
+                                    globalNotifsEnabled,
+                                    animalName,
+                                    activityTypeName
+                                )
+                            }
                         }
                         finish()
                     }
@@ -96,6 +123,7 @@ class AddEventActivity : ComponentActivity() {
                 primaryColor = primaryColor,
                 secondaryColor = secondaryColor
             )
+
         }
     }
 }
@@ -111,6 +139,7 @@ class AddEventActivity : ComponentActivity() {
  * @param primaryColor Couleur primaire.
  * @param secondaryColor Couleur secondaire.
  */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEventScreen(
@@ -118,13 +147,14 @@ fun AddEventScreen(
     animalsWithEspeces: List<Pair<Int, String>>,
     onAnimalSelected: (Int) -> Unit,
     activityTypes: List<ActivityType>,
-    onConfirm: (List<Activity>) -> Unit,
+    onConfirm: (List<Activity>, Boolean, Pair<Int, String>?, ActivityType?) -> Unit,
     onCancel: () -> Unit,
     primaryColor: Int,
     secondaryColor: Int
 ) {
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
     var eventName by remember { mutableStateOf("") }
+    var enableNotifications by remember { mutableStateOf(true) }
     var schedule by remember { mutableStateOf("unique") }
     var startDate by remember { mutableLongStateOf(selectedDate) }
     var stopDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -135,6 +165,20 @@ fun AddEventScreen(
 
     val periodicityOptions = listOf("unique", "quotidien", "hebdomadaire")
     val context = LocalContext.current
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        if (!it) {
+            // TODO gérer le cas où l'utilisateur refuse l'envoi des notifications
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            permissionLauncher.launch(POST_NOTIFICATIONS)
+        }
+    }
+
 
     Scaffold(
         topBar = {
@@ -178,8 +222,9 @@ fun AddEventScreen(
                                 animalId = selectedAnimal!!.first,
                                 activityTypeId = selectedActivityType!!.id
                             )
-                            onConfirm(activities)
-                        } },
+                            onConfirm(activities, enableNotifications, selectedAnimal, selectedActivityType)
+                        }
+                    },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(secondaryColor)
@@ -187,6 +232,7 @@ fun AddEventScreen(
                 ) {
                     Text("Confirmer", color = Color(primaryColor))
                 }
+
             }
         }
     ) { padding ->
@@ -212,6 +258,26 @@ fun AddEventScreen(
                     unfocusedTextColor = Color(secondaryColor)
                 )
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    "Activer les notifications",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(secondaryColor)
+                )
+                Switch(
+                    checked = enableNotifications,
+                    onCheckedChange = { enableNotifications = it },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color(primaryColor),
+                        uncheckedThumbColor = Color(secondaryColor)
+                    )
+                )
+            }
 
             Row (
                 modifier = Modifier
@@ -642,6 +708,38 @@ fun ActivityTypeDropdown(
     }
 }
 
+private fun scheduleNotification(
+    context: Context,
+    activity: Activity,
+    globalsNotifsEnabled: Boolean,
+    animalName: String,
+    activityTypeName: String
+) {
+    val workManager = WorkManager.getInstance(context)
+
+    val now = System.currentTimeMillis()
+    val notificationTime = activity.date + activity.time
+    val delay = notificationTime - now
+
+    if (delay <= 0) return
+
+    val data = workDataOf(
+        "activityType" to activityTypeName,
+        "animalName" to animalName,
+        "activityName" to activity.name,
+        "duration" to activity.duration,
+        "globalsNotifsEnabled" to globalsNotifsEnabled
+    )
+
+    val notificationWorkRequest = OneTimeWorkRequestBuilder<NotificationWorker>()
+        .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+        .setInputData(data)
+        .build()
+
+    workManager.enqueue(notificationWorkRequest)
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Preview
 @Composable
 fun AddEventScreenPreview() {
@@ -650,7 +748,7 @@ fun AddEventScreenPreview() {
         animalsWithEspeces = listOf(1 to "Animal 1", 2 to "Animal 2"),
         onAnimalSelected = {},
         activityTypes = emptyList(),
-        onConfirm = {},
+        onConfirm = { _, _, _, _ -> },
         onCancel = {},
         primaryColor = Color(0xFF6200EE).toArgb(),
         secondaryColor = Color(0xFF3700B3).toArgb()

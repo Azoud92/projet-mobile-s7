@@ -2,6 +2,7 @@ package com.pcm.tp.projet
 
 import AppPreferences
 import android.content.Intent
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -43,6 +44,7 @@ fun ActivitiesScreen(preferences: AppPreferences, activities: List<Activity>) {
     ActivitiesScreen(
         primaryColor = preferences.primaryColor,
         secondaryColor = preferences.secondaryColor,
+        globalsNotifsEnabled = preferences.notificationsEnabled,
         activities = activities
     )
 }
@@ -51,6 +53,7 @@ fun ActivitiesScreen(preferences: AppPreferences, activities: List<Activity>) {
 fun ActivitiesScreen(
     primaryColor: Color,
     secondaryColor: Color,
+    globalsNotifsEnabled: Boolean,
     activities: List<Activity>
 ) {
     Column(
@@ -61,6 +64,7 @@ fun ActivitiesScreen(
         Calendar(
             primaryColor = primaryColor,
             secondaryColor = secondaryColor,
+            globalsNotifsEnabled = globalsNotifsEnabled,
             activities = activities
         )
     }
@@ -73,6 +77,7 @@ fun ActivitiesScreen(
 fun Calendar(
     primaryColor: Color,
     secondaryColor: Color,
+    globalsNotifsEnabled: Boolean,
     activities: List<Activity>
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
@@ -120,6 +125,7 @@ fun Calendar(
                 intent.putExtra("selectedDate", selectedDate.atStartOfDay().toEpochSecond(ZoneOffset.UTC) * 1000)
                 intent.putExtra("primaryColor", primaryColor.toArgb())
                 intent.putExtra("secondaryColor", secondaryColor.toArgb())
+                intent.putExtra("globalsNotifsEnabled", globalsNotifsEnabled)
                 context.startActivity(intent)
             },
             containerColor = secondaryColor,
