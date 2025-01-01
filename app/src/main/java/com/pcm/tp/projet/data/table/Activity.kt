@@ -1,4 +1,4 @@
-package com.pcm.tp.projet.data
+package com.pcm.tp.projet.data.table
 
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -10,11 +10,12 @@ import androidx.room.PrimaryKey
  * @property name Nom de l'activité
  * @property schedule Périodicité de l'activité ("quotidien", "hebdomadaire", "unique")
  * @property startDate Date de début de l'activité
- * @property stopDate Date de fin de l'activité
+ * @property stopDate Date de fin de l'activité (si récurrente)
  * @property time Heure de l'activité
+ * @property duration Durée de l'activité en minutes
  * @property animalId Identifiant de l'animal concerné par l'activité
  * @property activityType Identifiant du type d'activité
- * @property recurrenceGroupId Identifiant du groupe de récurrence de l'activité (pour supprimer toutes les activités récurrentes en une fois)
+ * @property workManagerId Identifiant de l'instance de WorkManager associée à l'activité
  */
 @Entity(
     foreignKeys = [
@@ -36,10 +37,11 @@ data class Activity (
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
     val schedule: String,
-    val date : Long,
+    val startDate: Long,
+    val stopDate: Long? = null,
     val time: Long,
-    val duration: Long, // Durée de l'activité en minutes
+    val duration: Long,
     val animalId: Int,
     val activityType: Int,
-    val recurrenceGroupId : Int? = null
+    val workManagerId: String? = null
 )

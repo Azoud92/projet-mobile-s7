@@ -1,14 +1,11 @@
-package com.pcm.tp.projet
+package com.pcm.tp.projet.view
 
-import AppPreferences
 import android.content.Intent
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -27,7 +24,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.pcm.tp.projet.data.Activity
+import com.pcm.tp.projet.data.table.Activity
+import com.pcm.tp.projet.model.AppPreferences
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -49,6 +47,13 @@ fun ActivitiesScreen(preferences: AppPreferences, activities: List<Activity>) {
     )
 }
 
+/**
+ * Affichage de l'écran des activités.
+ * @param primaryColor Couleur principale.
+ * @param secondaryColor Couleur secondaire.
+ * @param globalsNotifsEnabled Indique si les notifications sont activées.
+ * @param activities Liste des activités.
+ */
 @Composable
 fun ActivitiesScreen(
     primaryColor: Color,
@@ -71,7 +76,11 @@ fun ActivitiesScreen(
 }
 
 /**
- * Calendrier des activités.
+ * Affichage du calendrier.
+ * @param primaryColor Couleur principale.
+ * @param secondaryColor Couleur secondaire.
+ * @param globalsNotifsEnabled Indique si les notifications sont activées.
+ * @param activities Liste des activités.
  */
 @Composable
 fun Calendar(
@@ -83,11 +92,25 @@ fun Calendar(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val context = LocalContext.current
 
-    val activitiesForSelectedDate = activities.filter {
-        Instant.ofEpochMilli(it.date)
+    val activitiesForSelectedDate = activities.filter { activity ->
+        val startDate = Instant.ofEpochMilli(activity.startDate)
             .atZone(ZoneId.systemDefault())
-            .toLocalDate() == selectedDate
-    }.sortedWith(compareBy({ it.date }, { it.time }))
+            .toLocalDate()
+        val stopDate = activity.stopDate?.let {
+            Instant.ofEpochMilli(it)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+        }
+        val isInRange = selectedDate.isEqual(startDate) ||
+                (selectedDate.isAfter(startDate) && (stopDate == null || selectedDate.isBefore(stopDate)))
+
+        val isScheduled = when (activity.schedule) {
+            "quotidien" -> true
+            "hebdomadaire" -> startDate.dayOfWeek == selectedDate.dayOfWeek
+            else -> startDate == selectedDate
+        }
+        isInRange && isScheduled
+    }.sortedWith(compareBy({ it.startDate }, { it.time }))
 
     Box(
         modifier = Modifier
@@ -115,7 +138,7 @@ fun Calendar(
                 modifier = Modifier.padding(start = 16.dp)
             )
 
-            AfficheActivities(activitiesForSelectedDate, selectedDate)
+            ShowActivities(activitiesForSelectedDate)
         }
 
         // Bouton pour ajouter une activité
@@ -138,121 +161,187 @@ fun Calendar(
     }
 }
 
-
+/**
+ * Affiche les activités de la journée.
+ * @param activities Liste des activités.
+ */
 @Composable
-fun AfficheActivities(activities: List<Activity>, selectedDate: LocalDate) {
-    val currentTime = System.currentTimeMillis()
-    val now = Instant.ofEpochMilli(currentTime).atZone(ZoneId.systemDefault()).toLocalTime()
+fun ShowActivities(activities: List<Activity>) {
+    val hours = (0..23).map { it }
 
-    val hours = (0..24).map { it }
-    val sortedActivities = activities.sortedBy { it.time }
+    // On prépare les activités en calculant les plages horaires
+    val activitiesByHour = hours.associateWith { hour ->
+        activities.filter { activity ->
+            val startTime = Instant.ofEpochMilli(activity.time)
+                .atZone(ZoneId.systemDefault()).toLocalTime()
+            val endTime = Instant.ofEpochMilli(activity.time + activity.duration * 60 * 1000)
+                .atZone(ZoneId.systemDefault()).toLocalTime()
+
+            hour in startTime.hour until endTime.hour ||
+                    (hour == endTime.hour && endTime.minute > 0) ||
+                    (hour == startTime.hour && startTime.minute != 0)
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        state = rememberLazyListState(initialFirstVisibleItemIndex = hours.indexOfFirst { it >= now.hour })
+            .padding(horizontal = 16.dp)
     ) {
-        // Affichage des heures et des activités
         items(hours) { hour ->
+            val activitiesInHour = activitiesByHour[hour] ?: emptyList()
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.Top
+                    .padding(vertical = 8.dp)
             ) {
-
-                val text = if (hour == 24) "00:00" else "${if (hour < 10) "0" else ""}$hour:00"
+                // On affiche l'heure
                 Text(
-                    text = text,
+                    text = String.format(Locale.getDefault(), "%02d:00", hour),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier
                         .width(60.dp)
-                        .align(Alignment.Bottom),
+                        .padding(end = 8.dp),
                     textAlign = TextAlign.End
                 )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp)
-                ) {
-                    sortedActivities.filter { activity ->
-                        val startHour = Instant.ofEpochMilli(activity.time)
-                            .atZone(ZoneId.systemDefault()).toLocalTime().hour
-                        val endHour = Instant.ofEpochMilli(activity.time + activity.duration * 60 * 1000)
-                            .atZone(ZoneId.systemDefault()).toLocalTime().hour
-                        startHour == hour - 1 || (startHour < hour-1 && endHour > hour-1)
-                    }.forEach { activity ->
-                        ActivityBlock(activity)
-                    }
-                }
-            }
+                if (activitiesInHour.isNotEmpty()) {
+                    // On gère les activités qui se chevauchent
+                    val groupedActivities = groupOverlappingActivities(activitiesInHour)
 
-            // Ligne pour montrer l'heure actuelle
-            if (hour-1 == now.hour && selectedDate == LocalDate.now()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(Color.Red)
-                )
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        groupedActivities.forEach { group ->
+                            Row(modifier = Modifier.weight(1f)) {
+                                group.forEach { activity ->
+                                    ActivityBlock(activity, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(48.dp))
+                }
             }
         }
     }
 }
 
 /**
- * Bloc représentant une activité.
+ * Groupe les activités qui se chevauchent.
+ * @param activities Liste des activités.
+ * @return Liste des groupes d'activités.
+ */
+fun groupOverlappingActivities(activities: List<Activity>): List<List<Activity>> {
+    val groupedActivities = mutableListOf<MutableList<Activity>>()
+
+    activities.sortedBy { it.time }.forEach { activity ->
+        val overlappingGroup = groupedActivities.find { group ->
+            group.any { existing ->
+                val existingEnd = existing.time + existing.duration * 60 * 1000
+                val activityStart = activity.time
+                val activityEnd = activity.time + activity.duration * 60 * 1000
+
+                (activityStart < existingEnd && activityEnd > existing.time)
+            }
+        }
+        if (overlappingGroup != null) {
+            overlappingGroup.add(activity)
+        } else {
+            groupedActivities.add(mutableListOf(activity))
+        }
+    }
+    return groupedActivities
+}
+
+/**
+ * Représente un bloc d'activité.
+ * @param activity Activité à afficher.
+ * @param modifier Modificateur de la card.
  */
 @Composable
-fun ActivityBlock(activity: Activity) {
+fun ActivityBlock(activity: Activity, modifier: Modifier = Modifier) {
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
     val endTimeMillis = activity.time + activity.duration * 60 * 1000
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height((activity.duration * 2).toFloat().dp),
+        modifier = modifier
+            .padding(horizontal = 4.dp, vertical = 2.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondary),
+        elevation = CardDefaults.cardElevation(4.dp)
     ) {
         Column(
-            modifier = Modifier.padding(8.dp)
+            modifier = Modifier
+                .padding(8.dp)
         ) {
+            // Nom de l'activité
             Text(
                 text = activity.name,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onPrimary
+                color = MaterialTheme.colorScheme.onSecondary,
+                maxLines = 1,
+                modifier = Modifier.padding(bottom = 4.dp)
             )
+
+            // Plage horaire
             Text(
                 text = "${timeFormatter.format(Instant.ofEpochMilli(activity.time))} - ${timeFormatter.format(Instant.ofEpochMilli(endTimeMillis))}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimary
+                color = MaterialTheme.colorScheme.onSecondary
             )
         }
     }
 }
 
+
 /**
  * Barre de navigation du calendrier.
+ * @param primaryColor Couleur principale.
+ * @param secondaryColor Couleur secondaire.
+ * @param activities Liste des activités.
+ * @param onDateSelected Fonction appelée lorsqu'une date est sélectionnée.
  */
 @Composable
-fun CalendarBar(primaryColor: Color, secondaryColor: Color, activities: List<Activity>, onDateSelected: (LocalDate) -> Unit) {
+fun CalendarBar(
+    primaryColor: Color,
+    secondaryColor: Color,
+    activities: List<Activity>,
+    onDateSelected: (LocalDate) -> Unit
+) {
     val days = listOf("L", "M", "M", "J", "V", "S", "D")
     val currentDate = LocalDate.now()
     var weekStart by remember { mutableStateOf(currentDate.with(DayOfWeek.MONDAY)) }
     var selectedDate by remember { mutableStateOf(currentDate) }
     val dateFormatter = DateTimeFormatter.ofPattern("d")
+    val weekEnd = weekStart.plusDays(6)
 
-    val activityDates = activities
-        .map { Instant.ofEpochMilli(it.date).atZone(ZoneId.systemDefault()).toLocalDate() }
-        .distinct()
+    // Liste des dates ayant des activités
+    val activityDates = activities.flatMap { activity ->
+        val startDate = Instant.ofEpochMilli(activity.startDate)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+        val stopDate = activity.stopDate?.let {
+            Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+        }
+
+        when (activity.schedule) {
+            "quotidien" -> generateSequence(startDate) { it.plusDays(1) }
+                .takeWhile { it <= weekEnd && (stopDate == null || !it.isAfter(stopDate)) }
+                .filter { it in weekStart..weekEnd }
+                .toList()
+            "hebdomadaire" -> generateSequence(startDate) { it.plusWeeks(1) }
+                .takeWhile { it <= weekEnd && (stopDate == null || !it.isAfter(stopDate)) }
+                .filter { it in weekStart..weekEnd }
+                .toList()
+            else -> if (startDate in weekStart..weekEnd) listOf(startDate) else emptyList() // Activité unique
+        }
+    }.distinct()
 
     Column(
         modifier = Modifier
             .wrapContentHeight()
-            .background(primaryColor)) {
+            .background(primaryColor)
+    ) {
         // Barre du haut pour naviguer entre les semaines
         Row(
             modifier = Modifier
@@ -333,8 +422,10 @@ fun CalendarBar(primaryColor: Color, secondaryColor: Color, activities: List<Act
                             .size(36.dp)
                             .background(
                                 color = when {
-                                    date == selectedDate && date == currentDate -> if (primaryColor != Color.Red) Color.Red else Color.White
-                                    date == selectedDate -> if (secondaryColor != Color.Red) secondaryColor else Color.White
+                                    date == selectedDate && date == currentDate ->
+                                        if (primaryColor != Color.Red) Color.Red else Color.White
+                                    date == selectedDate ->
+                                        if (secondaryColor != Color.Red) secondaryColor else Color.White
                                     else -> Color.Transparent
                                 },
                                 shape = CircleShape

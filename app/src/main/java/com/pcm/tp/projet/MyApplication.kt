@@ -1,10 +1,13 @@
 package com.pcm.tp.projet
 
-import AppPreferences
 import android.app.Application
 import androidx.room.Room
 import com.pcm.tp.projet.data.AppDB
+import com.pcm.tp.projet.model.AppPreferences
 
+/**
+ * Classe principale de l'application pour le lancement
+ */
 class MyApplication : Application() {
     lateinit var database: AppDB
         private set

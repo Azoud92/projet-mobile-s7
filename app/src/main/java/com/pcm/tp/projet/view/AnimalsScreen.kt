@@ -1,199 +1,79 @@
-package com.pcm.tp.projet
+package com.pcm.tp.projet.view
 
-import AppPreferences
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.net.Uri
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Pets
-import androidx.compose.material.icons.filled.RunCircle
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import com.pcm.tp.projet.data.Animal
-import com.pcm.tp.projet.data.Espece
+import com.pcm.tp.projet.data.table.Animal
+import com.pcm.tp.projet.data.table.Espece
 import com.pcm.tp.projet.ui.theme.LocalCustomColors
-import com.pcm.tp.projet.ui.theme.ProjetTheme
+import com.pcm.tp.projet.viewmodel.AnimalViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
-import java.util.Calendar
 
-class MainActivity : ComponentActivity() {
-    private lateinit var viewModel: AnimalViewModel
-    private var imageUri by mutableStateOf<Uri?>(null)
-
-    private lateinit var preferences: AppPreferences
-
-    private val pickImageLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        imageUri = uri
-    }
-    private lateinit var activityViewModel: ActivityViewModel
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        preferences = (application as MyApplication).preferences
-
-        enableEdgeToEdge()
-        val application = application as MyApplication
-        val animalDao = application.database.animalDao()
-        val activityDao = application.database.activityDao()
-
-        val viewModelFactory = AnimalViewModelFactory(animalDao)
-        viewModel = ViewModelProvider(this, viewModelFactory)[AnimalViewModel::class.java]
-
-        val activityViewModelFactory = ActivityViewModelFactory(activityDao)
-        activityViewModel = ViewModelProvider(this, activityViewModelFactory)[ActivityViewModel::class.java]
-
-        CoroutineScope(Dispatchers.Main).launch {
-            viewModel.initEspeces()
-            val especes = animalDao.getAllEspeces()
-            activityViewModel.initDefaultActivityTypes(especes)
-        }
-
-        setContent {
-            ProjetTheme(
-                primaryColor = preferences.primaryColor,
-                secondaryColor = preferences.secondaryColor
-            ) {
-                InitEcran(viewModel, pickImageLauncher, imageUri, activityViewModel) { imageUri = it }
-            }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        setContent {
-            ProjetTheme(
-                primaryColor = preferences.primaryColor,
-                secondaryColor = preferences.secondaryColor
-            ) {
-                InitEcran(viewModel, pickImageLauncher, imageUri, activityViewModel) { imageUri = it }
-            }
-        }
-    }
-}
-
-@Composable
-fun InitEcran(
-    viewModel: AnimalViewModel,
-    pickImageLauncher: ActivityResultLauncher<String>,
-    imageUri: Uri?,
-    activityViewModel: ActivityViewModel,
-    setImageUri: (Uri?) -> Unit
-) {
-    val context = LocalContext.current
-    val preferences = (context.applicationContext as MyApplication).preferences
-
-    val navController = rememberNavController()
-    Scaffold(
-        bottomBar = {
-            NavBar(navController)
-        }
-    ) { paddingValues ->
-        NavHost(navController, startDestination = "Animaux", modifier = Modifier.padding(paddingValues)) {
-            composable("Animaux") {
-                activityViewModel.loadActivities()
-                EcranAccueil(
-                    viewModel = viewModel,
-                    pickImageLauncher = pickImageLauncher,
-                    imageUri = imageUri,
-                    setImageUri = setImageUri,
-                    navController = navController
-                )
-            }
-            composable("Activités") {
-                activityViewModel.loadActivities()
-                ActivitiesScreen(preferences, activityViewModel.activities.collectAsState().value)
-            }
-            composable("Paramètres") {
-                SettingsScreen(preferences)
-            }
-            composable("AnimalDetails/{animalId}") { backStackEntry ->
-                val animalId = backStackEntry.arguments?.getString("animalId")?.toInt() ?: -1
-                AnimalDetailsScreen(
-                    animalId = animalId,
-                    viewModel = viewModel,
-                    activityViewModel = activityViewModel,
-                    onBack = { navController.popBackStack() }
-                )
-            }
-        }
-    }
-}
-
-
-@Composable
-fun NavBar(navController: NavHostController) {
-    val customColors = LocalCustomColors.current
-    val tabs = listOf(
-        "Animaux" to Icons.Default.Pets,
-        "Activités" to Icons.Default.RunCircle,
-        "Paramètres" to Icons.Default.Settings
-    )
-    NavigationBar(
-        containerColor = customColors.secondary,
-        contentColor = customColors.primary
-    ) {
-        val navBackStackEntry by navController.currentBackStackEntryAsState()
-        val currentRoute = navBackStackEntry?.destination?.route
-        tabs.forEach { (text, icon) ->
-            NavigationBarItem(
-                icon = { Icon(icon, contentDescription = text) },
-                label = { Text(text, color = customColors.primary) },
-                selected = currentRoute == text,
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = customColors.secondary,
-                    unselectedIconColor = customColors.primary,
-                    indicatorColor = customColors.primary
-                ),
-                onClick = {
-                    navController.navigate(text) {
-                        launchSingleTop = true
-                        popUpTo("Animaux")
-                    }
-                }
-            )
-        }
-    }
-}
-
+/**
+ * Ecran de gestion des animaux
+ * @param viewModel ViewModel de gestion des animaux
+ * @param pickImageLauncher Lanceur d'activité pour la sélection d'une image
+ * @param imageUri Uri de l'image sélectionnée
+ * @param setImageUri Fonction de mise à jour de l'Uri de l'image sélectionnée
+ * @param navController Contrôleur de navigation
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EcranAccueil(
+fun AnimalsScreen(
     viewModel: AnimalViewModel,
     pickImageLauncher: ActivityResultLauncher<String>,
     imageUri: Uri?,
@@ -277,6 +157,16 @@ fun EcranAccueil(
     }
 }
 
+/**
+ * Boîte de dialogue pour l'ajout d'un animal
+ * @param onDismiss Fonction appelée lors de la fermeture de la boîte de dialogue
+ * @param onAdd Fonction appelée lors de l'ajout d'un animal
+ * @param onAddEspece Fonction appelée lors de l'ajout d'une espèce
+ * @param pickImageLauncher Lanceur d'activité pour la sélection d'une image
+ * @param imageUri Uri de l'image sélectionnée
+ * @param resetImageUri Fonction de réinitialisation de l'Uri de l'image sélectionnée
+ * @param availableEspeces Liste des espèces disponibles
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimalInputDialog(
@@ -320,13 +210,14 @@ fun AnimalInputDialog(
                     onValueChange = { nom = it },
                     label = { Text("Nom", color = customColors.primary) },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = TextFieldDefaults.textFieldColors(
-                        containerColor = customColors.secondary.copy(alpha = 0.1f),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
+                        unfocusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
                         focusedIndicatorColor = customColors.primary,
                         unfocusedIndicatorColor = customColors.primary,
                         cursorColor = customColors.primary,
                         focusedTextColor = customColors.primary,
-                        unfocusedTextColor = customColors.primary,
+                        unfocusedTextColor = customColors.primary
                     )
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -345,8 +236,9 @@ fun AnimalInputDialog(
                             .fillMaxWidth()
                             .menuAnchor()
                             .clickable { expanded = true },
-                        colors = TextFieldDefaults.textFieldColors(
-                            containerColor = customColors.secondary.copy(alpha = 0.1f),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
+                            unfocusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
                             focusedIndicatorColor = customColors.primary,
                             unfocusedIndicatorColor = customColors.primary,
                             cursorColor = customColors.primary,
@@ -389,8 +281,9 @@ fun AnimalInputDialog(
                         onValueChange = { customEspece = it },
                         label = { Text("Nom de la nouvelle espèce", color = customColors.primary) },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = TextFieldDefaults.textFieldColors(
-                            containerColor = customColors.secondary.copy(alpha = 0.1f),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
+                            unfocusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
                             focusedIndicatorColor = customColors.primary,
                             unfocusedIndicatorColor = customColors.primary,
                             cursorColor = customColors.primary,
@@ -410,8 +303,9 @@ fun AnimalInputDialog(
                 )
                 DatePickerButton(context) { date ->
                     dateNaissance = date
-                    val calendrier = Calendar.getInstance().apply { timeInMillis = date }
-                    dateNaissanceString = "${calendrier.get(Calendar.DAY_OF_MONTH)}/${calendrier.get(Calendar.MONTH) + 1}/${calendrier.get(Calendar.YEAR)}"
+                    val calendrier = java.util.Calendar.getInstance().apply { timeInMillis = date }
+                    dateNaissanceString = "${calendrier.get(java.util.Calendar.DAY_OF_MONTH)}/${calendrier.get(
+                        java.util.Calendar.MONTH) + 1}/${calendrier.get(java.util.Calendar.YEAR)}"
                 }
                 if (dateNaissanceString.isNotEmpty()) {
                     Text(
@@ -492,13 +386,17 @@ fun AnimalInputDialog(
     )
 }
 
-
+/**
+ * Bouton pour sélectionner une date
+ * @param context Contexte de l'application
+ * @param onDateSelected Fonction appelée lorsqu'une date est sélectionnée
+ */
 @Composable
 fun DatePickerButton(context: Context, onDateSelected: (Long) -> Unit) {
-    val calendrier = Calendar.getInstance()
-    val annee = calendrier.get(Calendar.YEAR)
-    val mois = calendrier.get(Calendar.MONTH)
-    val jour = calendrier.get(Calendar.DAY_OF_MONTH)
+    val calendrier = java.util.Calendar.getInstance()
+    val annee = calendrier.get(java.util.Calendar.YEAR)
+    val mois = calendrier.get(java.util.Calendar.MONTH)
+    val jour = calendrier.get(java.util.Calendar.DAY_OF_MONTH)
 
     val customColors = LocalCustomColors.current
 
@@ -516,6 +414,13 @@ fun DatePickerButton(context: Context, onDateSelected: (Long) -> Unit) {
     }
 }
 
+/**
+ * Affiche un élément de la liste des animaux
+ * @param animal Animal à afficher
+ * @param especeName Nom de l'espèce de l'animal
+ * @param onDelete Fonction appelée lors de la suppression de l'animal
+ * @param onClick Fonction appelée lors du clic sur l'animal
+ */
 @Composable
 fun AnimalItem(
     animal: Animal,
@@ -560,6 +465,13 @@ fun AnimalItem(
     }
 }
 
+/**
+ * Sauvegarde une image dans les fichiers de l'application
+ * @param context Contexte de l'application
+ * @param uri Uri de l'image à sauvegarder
+ * @param fileName Nom du fichier de destination
+ * @return Chemin absolu du fichier sauvegardé
+ */
 fun saveImg(context: Context, uri: Uri, fileName: String): String? {
     val externalFilesDir = context.getExternalFilesDir(null) ?: return null
     val file = File(externalFilesDir, fileName)
@@ -570,4 +482,3 @@ fun saveImg(context: Context, uri: Uri, fileName: String): String? {
     outputStream.close()
     return file.absolutePath
 }
-

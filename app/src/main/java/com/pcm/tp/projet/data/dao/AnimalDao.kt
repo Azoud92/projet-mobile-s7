@@ -1,6 +1,8 @@
-package com.pcm.tp.projet.data
+package com.pcm.tp.projet.data.dao
 
 import androidx.room.*
+import com.pcm.tp.projet.data.table.Animal
+import com.pcm.tp.projet.data.table.Espece
 
 /**
  * DAO pour les animaux.
@@ -29,6 +31,15 @@ interface AnimalDao {
      */
     @Delete
     suspend fun deleteAnimal(animal: Animal)
+
+    /**
+     * Récupère le nom d'un animal à partir de son identifiant.
+     * @param animalId l'identifiant de l'animal
+     * @return le nom de l'animal
+     */
+    suspend fun getAnimalName(animalId: Int): String {
+        return getAllAnimals().find { it.id == animalId }?.nom ?: ""
+    }
 
     /**
      * Insère une espèce dans la base de données.

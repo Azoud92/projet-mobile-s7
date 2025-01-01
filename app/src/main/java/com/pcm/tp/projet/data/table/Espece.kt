@@ -1,4 +1,4 @@
-package com.pcm.tp.projet.data
+package com.pcm.tp.projet.data.table
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey

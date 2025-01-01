@@ -16,12 +16,12 @@
         android:theme="@style/Theme.Projet"
         tools:targetApi="31">
         <activity
-            android:name=".AddEventActivity"
+            android:name=".view.AddEventActivity"
             android:exported="false"
             android:label="@string/title_activity_add_event"
             android:theme="@style/Theme.Projet" />
         <activity
-            android:name=".MainActivity"
+            android:name=".view.MainActivity"
             android:exported="true"
             android:theme="@style/Theme.Projet">
             <intent-filter>

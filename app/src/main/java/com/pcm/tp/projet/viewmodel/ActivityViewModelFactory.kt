@@ -1,8 +1,8 @@
-package com.pcm.tp.projet
+package com.pcm.tp.projet.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.pcm.tp.projet.data.ActivityDao
+import com.pcm.tp.projet.data.dao.ActivityDao
 
 /**
  * Factory pour créer le ViewModel de l'activité.

@@ -1,10 +1,10 @@
-package com.pcm.tp.projet
+package com.pcm.tp.projet.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pcm.tp.projet.data.Animal
-import com.pcm.tp.projet.data.AnimalDao
-import com.pcm.tp.projet.data.Espece
+import com.pcm.tp.projet.data.table.Animal
+import com.pcm.tp.projet.data.dao.AnimalDao
+import com.pcm.tp.projet.data.table.Espece
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -64,6 +64,15 @@ class AnimalViewModel(private val animalDao: AnimalDao) : ViewModel() {
             animalDao.deleteAnimal(animal)
             _animals.value = animalDao.getAllAnimals()
         }
+    }
+
+    /**
+     * Récupère le nom d'un animal.
+     * @param animalId Identifiant de l'animal.
+     * @return Le nom de l'animal.
+     */
+    suspend fun getAnimalName(animalId: Int): String {
+        return animalDao.getAnimalName(animalId)
     }
 
     /**

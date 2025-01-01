@@ -1,6 +1,5 @@
-package com.pcm.tp.projet
+package com.pcm.tp.projet.view
 
-import AppPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,7 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.pcm.tp.projet.model.AppPreferences
 
+/**
+ * Ecran de paramètres de l'application
+ * @param preferences Gestion des préférences de l'application
+ */
 @Composable
 fun SettingsScreen(preferences: AppPreferences) {
     SettingsScreen(
@@ -28,6 +32,11 @@ fun SettingsScreen(preferences: AppPreferences) {
     )
 }
 
+/**
+ * Ecran de paramètres de l'application
+ * @param primaryColor Couleur principale de l'application
+ * @param onPrimaryColorChange Fonction appelée lorsqu'une nouvelle couleur principale est sélectionnée
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
@@ -107,6 +116,11 @@ fun SettingsScreen(
     )
 }
 
+/**
+ * Affiche une carte de paramètre
+ * @param title Titre de la carte
+ * @param content Contenu de la carte
+ */
 @Composable
 fun SettingCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     val primaryColor = MaterialTheme.colorScheme.primary
@@ -138,6 +152,12 @@ fun SettingCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/**
+ * Permet de choisir une couleur parmi une liste de couleurs
+ * @param selectedColor Couleur sélectionnée
+ * @param onColorSelected Fonction appelée lorsqu'une couleur est sélectionnée
+ * @param colors Liste des couleurs disponibles
+ */
 @Composable
 fun ColorPickerGrid(selectedColor: Color, onColorSelected: (Color) -> Unit, colors: List<Color>) {
     val primaryColor = MaterialTheme.colorScheme.primary

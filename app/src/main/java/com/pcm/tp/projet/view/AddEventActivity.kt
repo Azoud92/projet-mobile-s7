@@ -1,25 +1,49 @@
-package com.pcm.tp.projet
+package com.pcm.tp.projet.view
 
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -31,19 +55,27 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.work.Data
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import com.pcm.tp.projet.data.Activity
-import com.pcm.tp.projet.data.ActivityType
+import com.pcm.tp.projet.MyApplication
+import com.pcm.tp.projet.data.table.Activity
+import com.pcm.tp.projet.data.table.ActivityType
+import com.pcm.tp.projet.model.NotificationWorker
 import com.pcm.tp.projet.ui.theme.LocalCustomColors
+import com.pcm.tp.projet.viewmodel.ActivityViewModel
+import com.pcm.tp.projet.viewmodel.ActivityViewModelFactory
+import com.pcm.tp.projet.viewmodel.AnimalViewModel
+import com.pcm.tp.projet.viewmodel.AnimalViewModelFactory
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -51,9 +83,8 @@ import java.util.concurrent.TimeUnit
  * Permet d'ajouter des activités pour un animal à une date donnée.
  * @constructor Crée l'activité.
  */
-class AddEventActivity() : ComponentActivity() {
+class AddEventActivity : ComponentActivity() {
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -79,6 +110,7 @@ class AddEventActivity() : ComponentActivity() {
                 val espece = especes.find { it.id == animal.especeId }?.name ?: ""
                 animal.id to "${animal.nom} ($espece)"
             }
+
             AddEventScreen(
                 selectedDate = selectedDate,
                 animalsWithEspeces = animalsWithEspeces,
@@ -90,30 +122,26 @@ class AddEventActivity() : ComponentActivity() {
                     }
                 },
                 activityTypes = activityViewModel.activityTypes.collectAsState(initial = emptyList()).value,
-                onConfirm = { activities, enableNotifications, selectedAnimal, selectedActivityType ->
+                onConfirm = { activity, enableNotifications, selectedAnimal, selectedActivityType ->
                     activityViewModel.viewModelScope.launch {
-                        val recurrenceGroupId = if (activities.any { it.schedule != "unique" }) {
-                            activityDao.getMaxRecurrenceGroupId()?.plus(1) ?: 1
+                        val animalName = selectedAnimal?.second ?: "Animal"
+                        val activityTypeName = selectedActivityType?.name ?: "Type d'activité"
+
+                        val notificationId = if (enableNotifications) {
+                            scheduleNotification(
+                                this@AddEventActivity,
+                                activity,
+                                globalNotifsEnabled,
+                                animalName,
+                                activityTypeName
+                            )
                         } else {
                             null
                         }
 
-                        activities.forEach { activity ->
-                            val activityWithGroup = activity.copy(recurrenceGroupId = recurrenceGroupId)
-                            activityViewModel.addActivity(activityWithGroup)
+                        val updatedActivity = activity.copy(workManagerId = notificationId?.toString())
 
-                            if (enableNotifications) {
-                                val animalName = selectedAnimal?.second ?: "Animal"
-                                val activityTypeName = selectedActivityType?.name ?: "Type d'activité"
-                                scheduleNotification(
-                                    this@AddEventActivity,
-                                    activityWithGroup,
-                                    globalNotifsEnabled,
-                                    animalName,
-                                    activityTypeName
-                                )
-                            }
-                        }
+                        activityViewModel.addActivity(updatedActivity)
                         finish()
                     }
                 },
@@ -139,7 +167,6 @@ class AddEventActivity() : ComponentActivity() {
  * @param primaryColor Couleur primaire.
  * @param secondaryColor Couleur secondaire.
  */
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEventScreen(
@@ -147,17 +174,16 @@ fun AddEventScreen(
     animalsWithEspeces: List<Pair<Int, String>>,
     onAnimalSelected: (Int) -> Unit,
     activityTypes: List<ActivityType>,
-    onConfirm: (List<Activity>, Boolean, Pair<Int, String>?, ActivityType?) -> Unit,
+    onConfirm: (Activity, Boolean, Pair<Int, String>?, ActivityType?) -> Unit,
     onCancel: () -> Unit,
     primaryColor: Int,
     secondaryColor: Int
 ) {
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
     var eventName by remember { mutableStateOf("") }
-    var enableNotifications by remember { mutableStateOf(true) }
     var schedule by remember { mutableStateOf("unique") }
     var startDate by remember { mutableLongStateOf(selectedDate) }
-    var stopDate by remember { mutableStateOf<LocalDate?>(null) }
+    var stopDate by remember { mutableLongStateOf(0L) }
     var time by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableIntStateOf(60) }
     var selectedAnimal by remember { mutableStateOf(animalsWithEspeces.firstOrNull()) }
@@ -166,24 +192,23 @@ fun AddEventScreen(
     val periodicityOptions = listOf("unique", "quotidien", "hebdomadaire")
     val context = LocalContext.current
 
+    val areNotificationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    var enableNotifications by remember { mutableStateOf(areNotificationsEnabled) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) {
-        if (!it) {
-            // TODO gérer le cas où l'utilisateur refuse l'envoi des notifications
-        }
+    ) { isGranted ->
+        enableNotifications = isGranted
     }
-    LaunchedEffect(Unit) {
-        if (ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            permissionLauncher.launch(POST_NOTIFICATIONS)
-        }
-    }
-
 
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                title = { Text("Ajouter une activité", style = MaterialTheme.typography.titleLarge, color = Color(primaryColor)) },
+            TopAppBar(
+                title = { Text("Ajouter une activité",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color(primaryColor)) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color(secondaryColor),
                 )
@@ -193,12 +218,13 @@ fun AddEventScreen(
         bottomBar = {
             // Boutons Annuler et Confirmer
             Row(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Button(
-                    onClick = { onCancel() },
+                    onClick = onCancel,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(secondaryColor)
@@ -212,17 +238,17 @@ fun AddEventScreen(
                 Button(
                     onClick = {
                         if (eventName.isNotBlank() && selectedAnimal != null && selectedActivityType != null) {
-                            val activities = generateActivities(
-                                eventName = eventName,
+                            val activity = Activity(
+                                name = eventName,
                                 schedule = schedule,
                                 startDate = startDate,
-                                stopDate = stopDate,
+                                stopDate = if (stopDate != 0L) stopDate else null,
                                 time = time,
                                 duration = duration.toLong(),
                                 animalId = selectedAnimal!!.first,
-                                activityTypeId = selectedActivityType!!.id
+                                activityType = selectedActivityType!!.id
                             )
-                            onConfirm(activities, enableNotifications, selectedAnimal, selectedActivityType)
+                            onConfirm(activity, enableNotifications, selectedAnimal, selectedActivityType)
                         }
                     },
                     modifier = Modifier.weight(1f),
@@ -250,12 +276,11 @@ fun AddEventScreen(
                 onValueChange = { eventName = it },
                 label = { Text("Nom de l'activité", color = Color(secondaryColor)) },
                 modifier = Modifier.fillMaxWidth(),
-                colors = TextFieldDefaults.textFieldColors(
-                    containerColor = Color(secondaryColor).copy(alpha = 0.1f),
-                    focusedIndicatorColor = Color(primaryColor),
-                    unfocusedIndicatorColor = Color(secondaryColor),
+                colors = TextFieldDefaults.colors(
                     focusedTextColor = Color(secondaryColor),
-                    unfocusedTextColor = Color(secondaryColor)
+                    unfocusedTextColor = Color(secondaryColor),
+                    focusedIndicatorColor = Color(primaryColor),
+                    unfocusedIndicatorColor = Color(secondaryColor)
                 )
             )
 
@@ -271,7 +296,13 @@ fun AddEventScreen(
                 )
                 Switch(
                     checked = enableNotifications,
-                    onCheckedChange = { enableNotifications = it },
+                    onCheckedChange = { checked ->
+                        if (checked && !areNotificationsEnabled) {
+                            permissionLauncher.launch(POST_NOTIFICATIONS)
+                        } else {
+                            enableNotifications = checked
+                        }
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color(primaryColor),
                         uncheckedThumbColor = Color(secondaryColor)
@@ -340,12 +371,11 @@ fun AddEventScreen(
                 label = { Text("Durée (minutes)") },
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
-                colors = TextFieldDefaults.textFieldColors(
-                    containerColor = Color(secondaryColor).copy(alpha = 0.1f),
-                    focusedIndicatorColor = Color(primaryColor),
-                    unfocusedIndicatorColor = Color(secondaryColor),
+                colors = TextFieldDefaults.colors(
                     focusedTextColor = Color(secondaryColor),
-                    unfocusedTextColor = Color(secondaryColor)
+                    unfocusedTextColor = Color(secondaryColor),
+                    focusedIndicatorColor = Color(primaryColor),
+                    unfocusedIndicatorColor = Color(secondaryColor)
                 )
             )
 
@@ -392,9 +422,7 @@ fun AddEventScreen(
                 selected = schedule,
                 onSelection = {
                     schedule = it
-                    if (it == "unique") {
-                        stopDate = null
-                    }
+                    if (it == "unique") stopDate = 0L
                 },
                 primaryColor = Color(primaryColor),
                 secondaryColor = Color(secondaryColor)
@@ -403,7 +431,11 @@ fun AddEventScreen(
             if (schedule != "unique") {
                 Column (horizontalAlignment = Alignment.Start) {
                     // Date de fin (optionnelle)
-                    val formattedStopDate = stopDate?.format(dateFormatter) ?: "Non définie"
+                    val formattedStopDate = if (stopDate != 0L) {
+                        Instant.ofEpochMilli(stopDate).atZone(ZoneId.systemDefault()).toLocalDate().format(dateFormatter)
+                    } else {
+                        "Non définie"
+                    }
                     Text(
                         "Date de fin de récurrence (facultatif) : ",
                         style = MaterialTheme.typography.bodyLarge,
@@ -422,22 +454,16 @@ fun AddEventScreen(
                     ) {
                         DatePickerButton(
                             context = context,
-                            selected = stopDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()
-                                ?.toEpochMilli()
-                                ?: System.currentTimeMillis(),
-                            onSelection = { stop ->
-                                stopDate = Instant.ofEpochMilli(stop)
-                                    .atZone(ZoneId.systemDefault())
-                                    .toLocalDate()
-                            },
+                            selected = if (stopDate != 0L) stopDate else System.currentTimeMillis(),
+                            onSelection = { stopDate = it },
                             primaryColor = Color(primaryColor),
                             secondaryColor = Color(secondaryColor)
                         )
 
-                        if (stopDate != null) {
+                        if (stopDate != 0L) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Button(
-                                onClick = { stopDate = null },
+                                onClick = { stopDate = 0L },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(secondaryColor))
                             ) {
                                 Text("Supprimer la date de fin", color = Color(primaryColor))
@@ -451,66 +477,10 @@ fun AddEventScreen(
 }
 
 /**
- * Génère une liste d'activités répétées à partir des informations spécifiées (pour les activités périodiques).
- * @param eventName Nom de l'activité.
- * @param schedule Périodicité de l'activité.
- * @param startDate Date de début de l'activité.
- * @param stopDate Date de fin de l'activité.
- * @param time Heure de l'activité.
- * @param animalId Identifiant de l'animal.
- * @param activityTypeId Identifiant du type d'activité.
- * @param recurrenceGroupId Identifiant du groupe de récurrence.
- * @return Liste des activités générées.
- */
-fun generateActivities(
-    eventName: String,
-    schedule: String,
-    startDate: Long,
-    stopDate: LocalDate?,
-    time: Long,
-    duration: Long,
-    animalId: Int,
-    activityTypeId: Int,
-    recurrenceGroupId: Int? = null
-): List<Activity> {
-    val startDateLocal = Instant.ofEpochMilli(startDate)
-        .atZone(ZoneId.systemDefault())
-        .toLocalDate()
-
-    // Par défaut si aucune date de fin n'est spécifiée, on planifie l'activité sur 20 ans
-    val endDateLocal = stopDate ?: startDateLocal.plusYears(20)
-
-    val activities = mutableListOf<Activity>()
-    var currentDate = startDateLocal
-
-    // On génère notre liste d'activités de la date de début à la fin
-    while (!currentDate.isAfter(endDateLocal)) {
-        activities.add(
-            Activity(
-                name = eventName,
-                schedule = schedule,
-                date = currentDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                duration = duration,
-                time = time,
-                animalId = animalId,
-                activityType = activityTypeId,
-                recurrenceGroupId = recurrenceGroupId
-            )
-        )
-        currentDate = when (schedule) {
-            "quotidien" -> currentDate.plusDays(1)
-            "hebdomadaire" -> currentDate.plusWeeks(1)
-            else -> endDateLocal.plusDays(1) // Pour les activités uniques on sort de la boucle après la première itération
-        }
-    }
-    return activities
-}
-
-/**
- * Liste déroulante générique servant de base pour les menus déroulants.
- * @param items Liste des choix à afficher.
- * @param selected Élément sélectionné.
- * @param onSelection Callback lorsqu'un élément est sélectionné.
+ * Menu déroulant pour sélectionner une option.
+ * @param items Liste des options.
+ * @param selected Option sélectionnée.
+ * @param onSelection Callback lorsqu'une option est sélectionnée.
  * @param primaryColor Couleur primaire.
  * @param secondaryColor Couleur secondaire.
  */
@@ -537,8 +507,9 @@ fun DropdownField(
                 .fillMaxWidth()
                 .menuAnchor()
                 .clickable { expanded = true },
-            colors = TextFieldDefaults.textFieldColors(
-                containerColor = secondaryColor.copy(alpha = 0.1f),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = secondaryColor.copy(alpha = 0.1f),
+                unfocusedContainerColor = secondaryColor.copy(alpha = 0.1f),
                 focusedIndicatorColor = primaryColor,
                 unfocusedIndicatorColor = secondaryColor,
                 focusedTextColor = secondaryColor,
@@ -682,8 +653,9 @@ fun ActivityTypeDropdown(
                 .fillMaxWidth()
                 .menuAnchor()
                 .clickable { expanded = true },
-            colors = TextFieldDefaults.textFieldColors(
-                containerColor = secondaryColor.copy(alpha = 0.1f),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = secondaryColor.copy(alpha = 0.1f),
+                unfocusedContainerColor = secondaryColor.copy(alpha = 0.1f),
                 focusedIndicatorColor = primaryColor,
                 unfocusedIndicatorColor = secondaryColor,
                 focusedTextColor = secondaryColor,
@@ -708,38 +680,89 @@ fun ActivityTypeDropdown(
     }
 }
 
-private fun scheduleNotification(
+/**
+ * Planifie une notification pour une activité.
+ * @param context Contexte de l'application.
+ * @param activity Activité à planifier.
+ * @param globalsNotifsEnabled Indique si les notifications globales sont activées.
+ * @param animalName Nom de l'animal.
+ * @param activityTypeName Nom du type d'activité.
+ * @return Identifiant de la notification planifiée.
+ */
+fun scheduleNotification(
     context: Context,
     activity: Activity,
     globalsNotifsEnabled: Boolean,
     animalName: String,
     activityTypeName: String
-) {
+): UUID? {
     val workManager = WorkManager.getInstance(context)
 
     val now = System.currentTimeMillis()
-    val notificationTime = activity.date + activity.time
-    val delay = notificationTime - now
+    val startTime = activity.startDate + activity.time
 
-    if (delay <= 0) return
+    if (startTime < now) return null
 
     val data = workDataOf(
         "activityType" to activityTypeName,
         "animalName" to animalName,
         "activityName" to activity.name,
         "duration" to activity.duration,
+        "stopDate" to (activity.stopDate ?: 0L),
         "globalsNotifsEnabled" to globalsNotifsEnabled
     )
 
-    val notificationWorkRequest = OneTimeWorkRequestBuilder<NotificationWorker>()
+    return when (activity.schedule) {
+        "unique" -> {
+            val delay = startTime - now
+            val request = OneTimeWorkRequestBuilder<NotificationWorker>()
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .setInputData(data)
+                .build()
+            workManager.enqueue(request)
+            request.id
+        }
+        "quotidien" -> {
+            val intervalMillis = TimeUnit.DAYS.toMillis(1)
+            createPeriodicNotification(workManager, startTime, intervalMillis, data)
+        }
+        "hebdomadaire" -> {
+            val intervalMillis = TimeUnit.DAYS.toMillis(7)
+            createPeriodicNotification(workManager, startTime, intervalMillis, data)
+        }
+        else -> null
+    }
+}
+
+/**
+ * Crée une notification périodique.
+ * @param workManager Gestionnaire de tâches.
+ * @param startTime Date de début.
+ * @param intervalMillis Intervalle de répétition.
+ * @param data Données de la notification.
+ * @return Identifiant de la notification planifiée.
+ */
+private fun createPeriodicNotification(
+    workManager: WorkManager,
+    startTime: Long,
+    intervalMillis: Long,
+    data: Data
+): UUID? {
+    val delay = startTime - System.currentTimeMillis()
+    if (delay <= 0) return null
+
+    val request = PeriodicWorkRequestBuilder<NotificationWorker>(
+        intervalMillis,
+        TimeUnit.MILLISECONDS
+    )
         .setInitialDelay(delay, TimeUnit.MILLISECONDS)
         .setInputData(data)
         .build()
 
-    workManager.enqueue(notificationWorkRequest)
+    workManager.enqueue(request)
+    return request.id
 }
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Preview
 @Composable
 fun AddEventScreenPreview() {

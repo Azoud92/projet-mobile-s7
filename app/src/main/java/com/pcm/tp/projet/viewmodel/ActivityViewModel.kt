@@ -1,12 +1,15 @@
-package com.pcm.tp.projet
+package com.pcm.tp.projet.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pcm.tp.projet.data.Activity
-import com.pcm.tp.projet.data.ActivityDao
-import com.pcm.tp.projet.data.ActivityType
-import com.pcm.tp.projet.data.Espece
-import com.pcm.tp.projet.data.EspeceActivityRelation
+import com.pcm.tp.projet.model.cancelWorkManagerTask
+import com.pcm.tp.projet.data.table.Activity
+import com.pcm.tp.projet.data.dao.ActivityDao
+import com.pcm.tp.projet.data.table.ActivityType
+import com.pcm.tp.projet.data.table.Espece
+import com.pcm.tp.projet.data.table.EspeceActivityRelation
+import com.pcm.tp.projet.view.scheduleNotification
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,7 +32,7 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
     /**
      * Liste des activités.
      */
-    val activities:  StateFlow<List<Activity>> get() = _activities
+    val activities: StateFlow<List<Activity>> get() = _activities
 
     private val _activityTypes = MutableStateFlow<List<ActivityType>>(emptyList())
 
@@ -60,25 +63,73 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
     }
 
     /**
+     * Supprime une activité individuelle dans une plage récurrente.
+     * @param context Le contexte de l'application.
+     * @param workManagerId L'identifiant du workManager associé.
+     * @param globalsNotifsEnabled Indique si les notifications globales sont activées.
+     * @param animalName Le nom de l'animal.
+     * @param activityId L'identifiant de l'activité de la plage récurrente.
+     * @param dateToRemove La date de l'activité à supprimer.
+     */
+    fun removeIndividualActivity(context: Context, workManagerId: String?, globalsNotifsEnabled: Boolean, animalName: String, activityId: Int, dateToRemove: Long) {
+        viewModelScope.launch {
+            workManagerId?.let { cancelWorkManagerTask(context, workManagerId) }
+            val activities = activityDao.removeIndividualActivity(activityId, dateToRemove)
+            _activities.value = activityDao.getAllActivities()
+            activities.forEach { activity ->
+                if (!activity.workManagerId.isNullOrEmpty()) {
+                    val activityTypeName = getActivityTypeName(activity.activityType)
+
+                    val notificationId =
+                        scheduleNotification(
+                            context,
+                            activity,
+                            globalsNotifsEnabled,
+                            animalName,
+                            activityTypeName
+                        )
+                    val updatedActivity = activity.copy(workManagerId = notificationId?.toString())
+                    activityDao.insertActivity(updatedActivity)
+                }
+            }
+        }
+    }
+
+    /**
+     * Supprime toutes les activités d'une plage récurrente.
+     * @param context Le contexte de l'application.
+     * @param workManagerId L'identifiant du workManager associé.
+     * @param activityId L'identifiant de l'activité récurrente.
+     */
+    fun deleteActivityRecurrence(context: Context, workManagerId: String?, activityId: Int) {
+        viewModelScope.launch {
+            workManagerId?.let { cancelWorkManagerTask(context, workManagerId) }
+            activityDao.deleteActivityRecurrence(activityId)
+            _activities.value = activityDao.getAllActivities()
+        }
+    }
+
+    /**
      * Supprime une activité de la base de données.
+     * @param context Le contexte de l'application.
+     * @param workManagerId L'identifiant du workManager associé.
      * @param activity L'activité à supprimer.
      */
-    fun deleteActivity(activity: Activity) {
+    fun deleteActivity(context: Context, workManagerId: String?, activity: Activity) {
         viewModelScope.launch {
+            workManagerId?.let { cancelWorkManagerTask(context, workManagerId) }
             activityDao.deleteActivity(activity)
             _activities.value = activityDao.getAllActivities()
         }
     }
 
     /**
-     * Supprime toutes les activités appartenant au même groupe de récurrence.
-     * @param groupId L'identifiant du groupe de récurrence.
+     * Récupère le nom du type d'activité à partir de son identifiant.
+     * @param activityTypeId L'identifiant du type d'activité.
+     * @return Le nom du type d'activité.
      */
-    fun deleteAllActivitiesByRecurrenceGroupId(groupId: Int) {
-        viewModelScope.launch {
-            activityDao.deleteActivitiesByRecurrenceGroupId(groupId)
-            _activities.value = activityDao.getAllActivities()
-        }
+    suspend fun getActivityTypeName(activityTypeId: Int): String {
+        return activityDao.getActivityTypeName(activityTypeId)
     }
 
     /**
@@ -186,11 +237,13 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
         }
     }
 
+    /**
+     * Charge les activités.
+     */
     fun loadActivities() {
         viewModelScope.launch {
             delay(500)
             _activities.value = activityDao.getAllActivities()
         }
     }
-
 }
