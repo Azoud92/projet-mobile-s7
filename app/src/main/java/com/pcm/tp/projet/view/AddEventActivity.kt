@@ -118,7 +118,7 @@ class AddEventActivity : ComponentActivity() {
                     val animal = animals.find { it.id == animalId }
                     val especeId = animal?.especeId
                     especeId?.let {
-                        activityViewModel.getActivityTypeForEspece(it)
+                        activityViewModel.getActivityTypesForEspece(it)
                     }
                 },
                 activityTypes = activityViewModel.activityTypes.collectAsState(initial = emptyList()).value,

@@ -1,5 +1,6 @@
 package com.pcm.tp.projet.view
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,16 +12,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pcm.tp.projet.model.AppPreferences
+import com.pcm.tp.projet.viewmodel.ActivityViewModel
+import com.pcm.tp.projet.viewmodel.AnimalViewModel
 
 /**
  * Ecran de paramètres de l'application
  * @param preferences Gestion des préférences de l'application
+ * @param animalViewModel ViewModel des animaux
+ * @param activityViewModel ViewModel des activités
  */
 @Composable
-fun SettingsScreen(preferences: AppPreferences) {
+fun SettingsScreen(
+    preferences: AppPreferences
+) {
     SettingsScreen(
         primaryColor = preferences.primaryColor,
         onPrimaryColorChange = { preferences.updatePrimaryColor(it) },
@@ -36,6 +45,11 @@ fun SettingsScreen(preferences: AppPreferences) {
  * Ecran de paramètres de l'application
  * @param primaryColor Couleur principale de l'application
  * @param onPrimaryColorChange Fonction appelée lorsqu'une nouvelle couleur principale est sélectionnée
+ * @param secondaryColor Couleur secondaire de l'application
+ * @param onSecondaryColorChange Fonction appelée lorsqu'une nouvelle couleur secondaire est sélectionnée
+ * @param notificationsEnabled Indique si les notifications sont activées
+ * @param onNotificationsToggle Fonction appelée lorsqu'on active/désactive les notifications
+ * @param backgroundColor Couleur de fond de l'écran
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,8 +60,9 @@ fun SettingsScreen(
     onSecondaryColorChange: (Color) -> Unit,
     notificationsEnabled: Boolean,
     onNotificationsToggle: (Boolean) -> Unit,
-    backgroundColor: Color
+    backgroundColor: Color,
 ) {
+    val context = LocalContext.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -109,6 +124,24 @@ fun SettingsScreen(
                                 uncheckedThumbColor = primaryColor
                             )
                         )
+                    }
+                }
+
+                // Configuration espèces <> types d'activités
+                SettingCard(title = "Configuration espèces <> types d'activités") {
+                    Button(
+                        onClick = {
+                            val intent = Intent(context, EspecesActivityTypeManagementActivity::class.java)
+                            intent.putExtra("primaryColor", primaryColor.toArgb())
+                            intent.putExtra("secondaryColor", secondaryColor.toArgb())
+                            context.startActivity(intent)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = primaryColor,
+                            contentColor = secondaryColor
+                        )
+                    ) {
+                        Text("Configurer")
                     }
                 }
             }

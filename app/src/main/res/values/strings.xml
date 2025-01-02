@@ -3,4 +3,8 @@
     <string name="title_activity_ecran_accueil">EcranAccueil</string>
     <string name="title_activity_settings">SettingsActivity</string>
     <string name="title_activity_add_event">AddEventActivity</string>
+    <string name="title_activity_especes_type_management_screen2">
+        EspecesActivityTypeManagementScreen2
+    </string>
+    <string name="title_activity_add_or_modify_type">AddOrModifyTypeActivity</string>
 </resources>

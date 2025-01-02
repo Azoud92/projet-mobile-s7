@@ -26,15 +26,6 @@ interface ActivityDao {
     suspend fun insertActivity(activity: Activity)
 
     /**
-     * Récupère toutes les activités entre deux dates spécifiques.
-     * @param startDate La date de début (inclus).
-     * @param endDate La date de fin (inclus).
-     * @return La liste des activités correspondant à l'intervalle.
-     */
-    @Query("SELECT * FROM Activity WHERE startDate >= :startDate AND (stopDate IS NULL OR stopDate <= :endDate)")
-    suspend fun getActivitiesBetweenDates(startDate: Long, endDate: Long): List<Activity>
-
-    /**
      * Supprime une activité individuelle dans une plage récurrente en scindant l'activité.
      * @param activityId L'identifiant de l'activité à scinder.
      * @param dateToRemove La date de l'activité à supprimer.
@@ -178,6 +169,13 @@ interface ActivityDao {
     suspend fun getActivityTypesForEspece(especeId: Int): List<ActivityType>
 
     /**
+     * Récupère les associations entre les types d'activités et les espèces.
+     * @return La liste des associations.
+     */
+    @Query("SELECT * FROM EspeceActivityRelation")
+    suspend fun getEspeceActivityTypesAssociations(): List<EspeceActivityRelation>
+
+    /**
      * Insère un type d'activité dans la base de données.
      * @param activityType Le type d'activité à insérer.
      * @return L'identifiant du type d'activité inséré.
@@ -197,8 +195,14 @@ interface ActivityDao {
      * Supprime une relation entre une espèce et un type d'activité de la base de données.
      * @param especeId L'identifiant de l'espèce.
      * @param activityTypeId L'identifiant du type d'activité.
-     * @return L'identifiant de la relation supprimée.
      */
     @Query("DELETE FROM EspeceActivityRelation WHERE especeId = :especeId AND activityTypeId = :activityTypeId")
     suspend fun deleteEspeceActivityRelation(especeId: Int, activityTypeId: Int)
+
+    /**
+     * Supprime un type d'activité de la base de données.
+     * @param activityType Le type d'activité à supprimer.
+     */
+    @Delete
+    suspend fun deleteActivityType(activityType: ActivityType)
 }

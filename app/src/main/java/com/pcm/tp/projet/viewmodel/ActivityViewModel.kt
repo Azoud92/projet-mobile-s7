@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
  * @param activityDao DAO des activités.
  * @property activities Liste des activités.
  * @property activityTypes Liste des types d'activités.
+ * @property especeActivityTypesAssociations Liste des associations entre les types d'activités et les espèces.
  * @constructor Crée le ViewModel.
  */
 class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
@@ -41,6 +42,13 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
      */
     val activityTypes: Flow<List<ActivityType>> = _activityTypes
 
+    private val _especeActivityTypesAssociations = MutableStateFlow<List<EspeceActivityRelation>>(emptyList())
+
+    /**
+     * Liste des associations entre les types d'activités et les espèces.
+     */
+    val especeActivityTypesAssociations: Flow<List<EspeceActivityRelation>> = _especeActivityTypesAssociations
+
     /**
      * Initialise les activités et les types d'activités.
      */
@@ -48,6 +56,20 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
         viewModelScope.launch {
             _activities.value = activityDao.getAllActivities()
             _activityTypes.value = activityDao.getAllActivityTypes()
+            _especeActivityTypesAssociations.value = activityDao.getEspeceActivityTypesAssociations()
+        }
+    }
+
+    /**
+     * Rafraîchit les données.
+     * Met à jour les types d'activités et les associations entre les types d'activités et les espèces.
+     */
+    fun refreshData() {
+        viewModelScope.launch {
+            val updatedActivityTypes = activityDao.getAllActivityTypes()
+            val updatedEspeceActivityRelations = activityDao.getEspeceActivityTypesAssociations()
+            _activityTypes.value = updatedActivityTypes
+            _especeActivityTypesAssociations.value = updatedEspeceActivityRelations
         }
     }
 
@@ -71,7 +93,14 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
      * @param activityId L'identifiant de l'activité de la plage récurrente.
      * @param dateToRemove La date de l'activité à supprimer.
      */
-    fun removeIndividualActivity(context: Context, workManagerId: String?, globalsNotifsEnabled: Boolean, animalName: String, activityId: Int, dateToRemove: Long) {
+    fun removeIndividualActivity(
+        context: Context,
+        workManagerId: String?,
+        globalsNotifsEnabled: Boolean,
+        animalName: String,
+        activityId: Int,
+        dateToRemove: Long
+    ) {
         viewModelScope.launch {
             workManagerId?.let { cancelWorkManagerTask(context, workManagerId) }
             val activities = activityDao.removeIndividualActivity(activityId, dateToRemove)
@@ -136,7 +165,7 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
      * Récupère les types d'activités pour une espèce donnée.
      * @param especeId L'identifiant de l'espèce.
      */
-    fun getActivityTypeForEspece(especeId: Int) {
+    fun getActivityTypesForEspece(especeId: Int) {
         viewModelScope.launch {
             val types = activityDao.getActivityTypesForEspece(especeId)
             _activityTypes.value = types
@@ -144,57 +173,45 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
     }
 
     /**
-     * Ajoute un type d'activité pour une espèce donnée.
-     * @param activityType Le type d'activité à ajouter.
-     * @param especeId L'identifiant de l'espèce.
+     * Récupère les associations entre les types d'activités et les espèces.
+     * @return La liste des associations.
      */
-    fun addActivityTypeForEspece(activityType: ActivityType, especeId: Int) {
+    fun getEspeceActivityTypesAssociations() {
         viewModelScope.launch {
-            val activityTypeId = activityDao.insertActivityType(activityType).toInt()
+            val associations = activityDao.getEspeceActivityTypesAssociations()
+            _especeActivityTypesAssociations.value = associations
+        }
+    }
+
+    /**
+     * Ajoute ou modifie un type d'activité et met à jour ses relations avec les espèces.
+     * @param activityType Le type d'activité à ajouter ou modifier.
+     * @param especeIds La liste des identifiants des espèces associées.
+     */
+    suspend fun saveOrUpdateActivityType(activityType: ActivityType, especeIds: List<Int>) {
+        val activityTypeId = activityDao.insertActivityType(activityType).toInt()
+
+        activityDao.getEspeceActivityTypesAssociations()
+            .filter { it.activityTypeId == activityTypeId }
+            .forEach {
+                activityDao.deleteEspeceActivityRelation(it.especeId, activityTypeId)
+            }
+
+        especeIds.forEach { especeId ->
             activityDao.insertEspeceActivityRelation(EspeceActivityRelation(especeId, activityTypeId))
-            _activityTypes.value = activityDao.getActivityTypesForEspece(especeId)
         }
+
+        _activityTypes.value = activityDao.getAllActivityTypes()
     }
 
     /**
-     * Ajoute un type d'activité pour plusieurs espèces.
-     * @param activityType Le type d'activité à ajouter.
-     * @param especeIds La liste des identifiants des espèces.
-     */
-    fun addActivityTypeForEspeces(activityType: ActivityType, especeIds: List<Int>) {
-        viewModelScope.launch {
-            val activityTypeId = activityDao.insertActivityType(activityType).toInt()
-            especeIds.forEach { especeId ->
-                activityDao.insertEspeceActivityRelation(EspeceActivityRelation(especeId, activityTypeId))
-            }
-            _activityTypes.value = especeIds.flatMap { activityDao.getActivityTypesForEspece(it) }.distinctBy { it.id }
-        }
-    }
-
-    /**
-     * Supprime un type d'activité pour une espèce donnée.
+     * Supprime un type d'activité de la base de données.
      * @param activityType Le type d'activité à supprimer.
-     * @param especeId L'identifiant de l'espèce.
      */
-    fun deleteActivityTypeForEspece(activityType: ActivityType, especeId: Int) {
+    fun deleteActivityType(activityType: ActivityType) {
         viewModelScope.launch {
-            activityDao.deleteEspeceActivityRelation(especeId, activityType.id)
-            val types = activityDao.getActivityTypesForEspece(especeId)
-            _activityTypes.value = types
-        }
-    }
-
-    /**
-     * Supprime un type d'activité pour plusieurs espèces.
-     * @param activityType Le type d'activité à supprimer.
-     * @param especeIds La liste des identifiants des espèces.
-     */
-    fun deleteActivityTypeForEspeces(activityType: ActivityType, especeIds: List<Int>) {
-        viewModelScope.launch {
-            especeIds.forEach { especeId ->
-                activityDao.deleteEspeceActivityRelation(especeId, activityType.id)
-            }
-            _activityTypes.value = especeIds.flatMap { activityDao.getActivityTypesForEspece(it) }.distinctBy { it.id }
+            activityDao.deleteActivityType(activityType)
+            _activityTypes.value = activityDao.getAllActivityTypes()
         }
     }
 

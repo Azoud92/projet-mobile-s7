@@ -42,6 +42,15 @@ interface AnimalDao {
     }
 
     /**
+     * Récupère le nom d'une espèce à partir de son identifiant.
+     * @param especeId l'identifiant de l'espèce
+     * @return le nom de l'espèce
+     */
+    suspend fun getEspeceName(especeId: Int): String {
+        return getAllEspeces().find { it.id == especeId }?.name ?: ""
+    }
+
+    /**
      * Insère une espèce dans la base de données.
      * @param espece l'espèce à insérer
      * @return l'identifiant de l'espèce insérée
