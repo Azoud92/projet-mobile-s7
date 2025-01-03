@@ -87,6 +87,24 @@ class AnimalViewModel(private val animalDao: AnimalDao) : ViewModel() {
         return especeId
     }
 
+    fun modifyEspece(especeId: Int, name: String) {
+        viewModelScope.launch {
+            animalDao.modifyEspece(especeId, name)
+            _especes.value = animalDao.getAllEspeces()
+        }
+    }
+
+    /**
+     * Supprime une espèce de la base de données.
+     * @param espece L'espèce à supprimer.
+     */
+    fun removeEspece(espece: Espece) {
+        viewModelScope.launch {
+            animalDao.removeEspece(espece)
+            _especes.value = animalDao.getAllEspeces()
+        }
+    }
+
     /**
      * Initialise les espèces par défaut.
      */

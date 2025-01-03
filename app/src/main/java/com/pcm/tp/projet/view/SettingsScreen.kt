@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -94,69 +96,90 @@ fun SettingsScreen(
             )
         },
         content = { padding ->
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .background(backgroundColor)
                     .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                    .padding(16.dp)
             ) {
-                // Couleur principale
-                SettingCard(title = "Couleur principale") {
-                    ColorPickerGrid(
-                        selectedColor = primaryColor,
-                        onColorSelected = onPrimaryColorChange,
-                        colors = listOf(Color.White, Color.LightGray)
-                    )
-                }
-
-                // Couleur secondaire
-                SettingCard(title = "Couleur secondaire") {
-                    ColorPickerGrid(
-                        selectedColor = secondaryColor,
-                        onColorSelected = onSecondaryColorChange,
-                        colors = listOf(Color.Magenta, Color.Black, Color.Blue, Color.Red, Color.Green)
-                    )
-                }
-
-                // Notifications
-                SettingCard(title = "Notifications") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Activer les notifications",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Switch(
-                            checked = notificationsEnabled,
-                            onCheckedChange = onNotificationsToggle,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = secondaryColor,
-                                uncheckedThumbColor = primaryColor
-                            )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                ) {
+                    // Couleur principale
+                    SettingCard(title = "Couleur principale") {
+                        ColorPickerGrid(
+                            selectedColor = primaryColor,
+                            onColorSelected = onPrimaryColorChange,
+                            colors = listOf(Color.White, Color.LightGray)
                         )
                     }
-                }
 
-                // Configuration types d'activités
-                SettingCard(title = "Configuration des types d'activités") {
-                    Button(
-                        onClick = {
-                            val intent = Intent(context, EspecesActivityTypeManagementActivity::class.java)
-                            intent.putExtra("primaryColor", primaryColor.toArgb())
-                            intent.putExtra("secondaryColor", secondaryColor.toArgb())
-                            context.startActivity(intent)
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = primaryColor,
-                            contentColor = secondaryColor
+                    // Couleur secondaire
+                    SettingCard(title = "Couleur secondaire") {
+                        ColorPickerGrid(
+                            selectedColor = secondaryColor,
+                            onColorSelected = onSecondaryColorChange,
+                            colors = listOf(Color.Magenta, Color.Black, Color.Blue, Color.Red, Color.Green)
                         )
-                    ) {
-                        Text("Configurer")
+                    }
+
+                    // Notifications
+                    SettingCard(title = "Notifications") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Activer les notifications",
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            Switch(
+                                checked = notificationsEnabled,
+                                onCheckedChange = onNotificationsToggle,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = secondaryColor,
+                                    uncheckedThumbColor = primaryColor
+                                )
+                            )
+                        }
+                    }
+
+                    // Configuration types d'activités
+                    SettingCard(title = "Configuration des types d'activités") {
+                        Button(
+                            onClick = {
+                                val intent = Intent(context, ActivityTypeManagementActivity::class.java)
+                                intent.putExtra("primaryColor", primaryColor.toArgb())
+                                intent.putExtra("secondaryColor", secondaryColor.toArgb())
+                                context.startActivity(intent)
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primaryColor,
+                                contentColor = secondaryColor
+                            )
+                        ) {
+                            Text("Configurer")
+                        }
+                    }
+                    // Configuration espèces
+                    SettingCard(title = "Configuration des espèces") {
+                        Button(
+                            onClick = {
+                                val intent = Intent(context, EspecesManagementActivity::class.java)
+                                intent.putExtra("primaryColor", primaryColor.toArgb())
+                                intent.putExtra("secondaryColor", secondaryColor.toArgb())
+                                context.startActivity(intent)
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = primaryColor,
+                                contentColor = secondaryColor
+                            )
+                        ) {
+                            Text("Configurer")
+                        }
                     }
                 }
             }

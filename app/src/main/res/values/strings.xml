@@ -7,4 +7,5 @@
         EspecesActivityTypeManagementScreen2
     </string>
     <string name="title_activity_add_or_modify_type">AddOrModifyTypeActivity</string>
+    <string name="title_activity_especes_management">EspecesManagementActivity</string>
 </resources>

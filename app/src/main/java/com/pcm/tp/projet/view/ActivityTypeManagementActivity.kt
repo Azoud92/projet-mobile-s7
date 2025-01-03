@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,7 +66,7 @@ import com.pcm.tp.projet.viewmodel.AnimalViewModelFactory
  * @property activityViewModel ViewModel pour les activités
  * @property animalViewModel ViewModel pour les animaux
  */
-class EspecesActivityTypeManagementActivity : ComponentActivity() {
+class ActivityTypeManagementActivity : ComponentActivity() {
 
     private lateinit var activityViewModel: ActivityViewModel
     private lateinit var animalViewModel: AnimalViewModel
@@ -175,13 +176,16 @@ fun EspecesActivityTypeManagementScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = secondaryColor,
+                )
             ) {
                 Text(
                     text = "Retour",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = primaryColor
                 )
             }
         },

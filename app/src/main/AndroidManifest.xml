@@ -16,6 +16,11 @@
         android:theme="@style/Theme.Projet"
         tools:targetApi="31">
         <activity
+            android:name=".view.EspecesManagementActivity"
+            android:exported="false"
+            android:label="@string/title_activity_especes_management"
+            android:theme="@style/Theme.Projet" />
+        <activity
             android:name=".view.AddOrModifyActivityTypeActivity"
             android:exported="false"
             android:label="@string/title_activity_add_or_modify_type"
@@ -26,7 +31,7 @@
             android:label="@string/title_activity_add_event"
             android:theme="@style/Theme.Projet" />
         <activity
-            android:name=".view.EspecesActivityTypeManagementActivity"
+            android:name=".view.ActivityTypeManagementActivity"
             android:exported="false"
             android:label="@string/title_activity_add_event"
             android:theme="@style/Theme.Projet" />

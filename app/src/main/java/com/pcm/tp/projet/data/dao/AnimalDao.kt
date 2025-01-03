@@ -67,6 +67,21 @@ interface AnimalDao {
     suspend fun insertAllEspeces(especes: List<Espece>): List<Long>
 
     /**
+     * Supprime une espèce de la base de données.
+     * @param espece l'espèce à supprimer
+     */
+    @Delete
+    suspend fun removeEspece(espece: Espece)
+
+    /**
+     * Modifie le nom d'une espèce.
+     * @param especeId l'identifiant de l'espèce
+     * @param name le nouveau nom de l'espèce
+     */
+    @Query("UPDATE Espece SET name = :name WHERE id = :especeId")
+    suspend fun modifyEspece(especeId: Int, name: String)
+
+    /**
      * Récupère toutes les espèces de la base de données.
      * @return la liste des espèces
      */
