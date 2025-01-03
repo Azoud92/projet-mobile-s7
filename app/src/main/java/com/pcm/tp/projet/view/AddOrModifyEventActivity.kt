@@ -22,11 +22,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -181,7 +185,13 @@ class AddOrModifyEventActivity : ComponentActivity() {
                 },
                 primaryColor = primaryColor,
                 secondaryColor = secondaryColor,
-                existingActivity = existingActivity
+                existingActivity = existingActivity,
+                activityViewModel = activityViewModel,
+                animalViewModel = animalViewModel,
+                globalsNotifsEnabled = globalNotifsEnabled,
+                onFinish = {
+                    finish()
+                }
             )
         }
     }
@@ -197,7 +207,11 @@ class AddOrModifyEventActivity : ComponentActivity() {
  * @param onCancel Callback lors de l'annulation de l'ajout / modification.
  * @param primaryColor Couleur primaire.
  * @param secondaryColor Couleur secondaire.
- * @param existingActivity Activité existante pour modification.
+ * @param existingActivity Activité existante pour modification
+ * @param activityViewModel ViewModel des activités.
+ * @param animalViewModel ViewModel des animaux..
+ * @param globalsNotifsEnabled Indique si les notifications globales sont activées.
+ * @param onFinish Callback lors de la fin de l'ajout / modification.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,7 +224,11 @@ fun AddOrModifyEventScreen(
     onCancel: () -> Unit,
     primaryColor: Int,
     secondaryColor: Int,
-    existingActivity: Activity? = null
+    existingActivity: Activity? = null,
+    activityViewModel: ActivityViewModel,
+    animalViewModel: AnimalViewModel,
+    globalsNotifsEnabled: Boolean,
+    onFinish: () -> Unit
 ) {
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
@@ -286,6 +304,46 @@ fun AddOrModifyEventScreen(
                     containerColor = Color(secondaryColor),
                 )
             )
+        },
+        floatingActionButton = {
+            if (existingActivity != null) {
+                FloatingActionButton(
+                    onClick = {
+                        if (existingActivity.schedule != "unique") {
+                            showDeleteOptionsMenu(
+                                context = context,
+                                onDeleteRecurrence = {
+                                    activityViewModel.deleteActivityRecurrence(context, existingActivity.workManagerId, existingActivity.id)
+                                    onFinish()
+                                },
+                                onDeleteDate = {
+                                    deleteSingleDate(
+                                        activity = existingActivity,
+                                        selectedDate = it,
+                                        activityViewModel = activityViewModel,
+                                        animalViewModel = animalViewModel,
+                                        context = context,
+                                        globalsNotifsEnabled = globalsNotifsEnabled
+                                    )
+                                    onFinish()
+                                },
+                                activity = existingActivity
+                            )
+                        }
+                        else {
+                            activityViewModel.deleteActivity(context, existingActivity.workManagerId, existingActivity)
+                            onFinish()
+                        }
+                    },
+                    containerColor = Color(secondaryColor)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Supprimer l'activité",
+                        tint = Color(primaryColor)
+                    )
+                }
+            }
         },
         containerColor = Color(primaryColor),
         bottomBar = {
