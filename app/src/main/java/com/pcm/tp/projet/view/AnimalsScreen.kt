@@ -1,5 +1,6 @@
 package com.pcm.tp.projet.view
 
+import android.app.DatePickerDialog
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -44,6 +47,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +88,7 @@ fun AnimalsScreen(
 
     val animaux by viewModel.animals.collectAsState(initial = emptyList())
     val especes by viewModel.especes.collectAsState(initial = emptyList())
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
 
     fun resetImageUri() {
         setImageUri(null)
@@ -178,13 +182,14 @@ fun AnimalInputDialog(
     resetImageUri: () -> Unit,
     availableEspeces: List<Espece>
 ) {
-    var nom by remember { mutableStateOf("") }
-    var especeId by remember { mutableStateOf<Int?>(null) }
-    var customEspece by remember { mutableStateOf("") }
-    var isCustomEspece by remember { mutableStateOf(false) }
-    var dateNaissance by remember { mutableStateOf<Long?>(null) }
-    var dateNaissanceString by remember { mutableStateOf("") }
-    var expanded by remember { mutableStateOf(false) }
+    var nom by rememberSaveable { mutableStateOf("") }
+    var especeId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var customEspece by rememberSaveable { mutableStateOf("") }
+    var isCustomEspece by rememberSaveable { mutableStateOf(false) }
+    var dateNaissance by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dateNaissanceString by rememberSaveable { mutableStateOf("") }
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val customColors = LocalCustomColors.current
@@ -203,83 +208,13 @@ fun AnimalInputDialog(
             )
         },
         text = {
-            Column(modifier = Modifier.padding(16.dp)) {
-                // Champ Nom
-                TextField(
-                    value = nom,
-                    onValueChange = { nom = it },
-                    label = { Text("Nom", color = customColors.primary) },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
-                        unfocusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
-                        focusedIndicatorColor = customColors.primary,
-                        unfocusedIndicatorColor = customColors.primary,
-                        cursorColor = customColors.primary,
-                        focusedTextColor = customColors.primary,
-                        unfocusedTextColor = customColors.primary
-                    )
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Menu déroulant pour Espèce
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded }
-                ) {
+            Box(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    // Champ Nom
                     TextField(
-                        value = if (isCustomEspece) "Autre" else availableEspeces.find { it.id == especeId }?.name ?: "",
-                        onValueChange = {},
-                        label = { Text("Espèce", color = customColors.primary) },
-                        readOnly = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor()
-                            .clickable { expanded = true },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
-                            unfocusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
-                            focusedIndicatorColor = customColors.primary,
-                            unfocusedIndicatorColor = customColors.primary,
-                            cursorColor = customColors.primary,
-                            focusedTextColor = customColors.primary,
-                            unfocusedTextColor = customColors.primary
-                        )
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
-                        modifier = Modifier.background(customColors.primary)
-                    ) {
-                        availableEspeces.forEach { espece ->
-                            DropdownMenuItem(
-                                text = { Text(espece.name, color = customColors.secondary) },
-                                onClick = {
-                                    especeId = espece.id
-                                    isCustomEspece = false
-                                    expanded = false
-                                },
-                                modifier = Modifier.background(customColors.primary)
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text("Autre", color = customColors.secondary) },
-                            onClick = {
-                                especeId = null
-                                isCustomEspece = true
-                                expanded = false
-                            },
-                            modifier = Modifier.background(customColors.primary)
-                        )
-                    }
-                }
-
-                if (isCustomEspece) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    TextField(
-                        value = customEspece,
-                        onValueChange = { customEspece = it },
-                        label = { Text("Nom de la nouvelle espèce", color = customColors.primary) },
+                        value = nom,
+                        onValueChange = { nom = it },
+                        label = { Text("Nom", color = customColors.primary) },
                         modifier = Modifier.fillMaxWidth(),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
@@ -291,58 +226,140 @@ fun AnimalInputDialog(
                             unfocusedTextColor = customColors.primary
                         )
                     )
-                }
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    // Menu déroulant pour Espèce
+                    ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { expanded = !expanded }
+                    ) {
+                        TextField(
+                            value = if (isCustomEspece) "Autre" else availableEspeces.find { it.id == especeId }?.name ?: "",
+                            onValueChange = {},
+                            label = { Text("Espèce", color = customColors.primary) },
+                            readOnly = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor()
+                                .clickable { expanded = true },
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
+                                unfocusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
+                                focusedIndicatorColor = customColors.primary,
+                                unfocusedIndicatorColor = customColors.primary,
+                                cursorColor = customColors.primary,
+                                focusedTextColor = customColors.primary,
+                                unfocusedTextColor = customColors.primary
+                            )
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                            modifier = Modifier.background(customColors.primary)
+                        ) {
+                            availableEspeces.forEach { espece ->
+                                DropdownMenuItem(
+                                    text = { Text(espece.name, color = customColors.secondary) },
+                                    onClick = {
+                                        especeId = espece.id
+                                        isCustomEspece = false
+                                        expanded = false
+                                    },
+                                    modifier = Modifier.background(customColors.primary)
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Autre", color = customColors.secondary) },
+                                onClick = {
+                                    especeId = null
+                                    isCustomEspece = true
+                                    expanded = false
+                                },
+                                modifier = Modifier.background(customColors.primary)
+                            )
+                        }
+                    }
 
-                // Date de Naissance
-                Text(
-                    "Date de Naissance",
-                    color = customColors.primary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                DatePickerButton(context) { date ->
-                    dateNaissance = date
-                    val calendrier = java.util.Calendar.getInstance().apply { timeInMillis = date }
-                    dateNaissanceString = "${calendrier.get(java.util.Calendar.DAY_OF_MONTH)}/${calendrier.get(
-                        java.util.Calendar.MONTH) + 1}/${calendrier.get(java.util.Calendar.YEAR)}"
-                }
-                if (dateNaissanceString.isNotEmpty()) {
+                    if (isCustomEspece) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextField(
+                            value = customEspece,
+                            onValueChange = { customEspece = it },
+                            label = { Text("Nom de la nouvelle espèce", color = customColors.primary) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
+                                unfocusedContainerColor = customColors.secondary.copy(alpha = 0.1f),
+                                focusedIndicatorColor = customColors.primary,
+                                unfocusedIndicatorColor = customColors.primary,
+                                cursorColor = customColors.primary,
+                                focusedTextColor = customColors.primary,
+                                unfocusedTextColor = customColors.primary
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Date de Naissance
                     Text(
-                        "Date sélectionnée: $dateNaissanceString",
+                        "Date de Naissance",
                         color = customColors.primary,
                         style = MaterialTheme.typography.bodyMedium
                     )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Photo
-                Text("Photo", color = customColors.primary)
-                Button(
-                    onClick = { pickImageLauncher.launch("image/*") },
-                    colors = ButtonDefaults.buttonColors(containerColor = customColors.primary)
-                ) {
-                    Text("Sélectionner une photo", color = customColors.secondary)
-                }
-                imageUri?.let {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(120.dp)
-                            .background(customColors.secondary.copy(alpha = 0.3f))
-                            .padding(8.dp)
-                    ) {
-                        val source = ImageDecoder.createSource(context.contentResolver, it)
-                        val bitmap = ImageDecoder.decodeBitmap(source)
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "Aperçu de l'image",
-                            modifier = Modifier
-                                .fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                    DatePickerButton(context) { date ->
+                        dateNaissance = date
+                        val calendrier = java.util.Calendar.getInstance().apply { timeInMillis = date }
+                        dateNaissanceString = "${calendrier.get(java.util.Calendar.DAY_OF_MONTH)}/${calendrier.get(
+                            java.util.Calendar.MONTH) + 1}/${calendrier.get(java.util.Calendar.YEAR)}"
+                    }
+                    if (dateNaissanceString.isNotEmpty()) {
+                        Text(
+                            "Date sélectionnée: $dateNaissanceString",
+                            color = customColors.primary,
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Photo
+                    Text("Photo", color = customColors.primary)
+                    Button(
+                        onClick = { pickImageLauncher.launch("image/*") },
+                        colors = ButtonDefaults.buttonColors(containerColor = customColors.primary)
+                    ) {
+                        Text("Sélectionner une photo", color = customColors.secondary)
+                    }
+                    imageUri?.let {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp)
+                                .background(customColors.secondary.copy(alpha = 0.3f))
+                                .padding(8.dp)
+                        ) {
+                            val source = ImageDecoder.createSource(context.contentResolver, it)
+                            val bitmap = ImageDecoder.decodeBitmap(source)
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = "Aperçu de l'image",
+                                modifier = Modifier
+                                    .fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                errorMessage?.let {
+                    Text(
+                        text = it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
         },
@@ -350,7 +367,32 @@ fun AnimalInputDialog(
             Button(
                 onClick = {
                     CoroutineScope(Dispatchers.IO).launch {
-                        if (nom.isNotBlank() && (especeId != null || customEspece.isNotBlank()) && dateNaissance != null) {
+                        if (nom.isBlank()) {
+                            withContext(Dispatchers.Main) {
+                                errorMessage = "Le nom est requis."
+                            }
+                            return@launch
+                        }
+                        if (isCustomEspece && customEspece.isBlank()) {
+                            withContext(Dispatchers.Main) {
+                                errorMessage = "L'espèce personnalisée doit avoir un nom."
+                            }
+                            return@launch
+                        }
+                        if (!isCustomEspece && especeId == null) {
+                            withContext(Dispatchers.Main) {
+                                errorMessage = "Veuillez sélectionner une espèce."
+                            }
+                            return@launch
+                        }
+                        if (dateNaissance == null) {
+                            withContext(Dispatchers.Main) {
+                                errorMessage = "Veuillez sélectionner une date de naissance valide."
+                            }
+                            return@launch
+                        }
+
+                        try {
                             val finalEspeceId = if (isCustomEspece) {
                                 onAddEspece(customEspece)
                             } else {
@@ -363,6 +405,10 @@ fun AnimalInputDialog(
                                 onAdd(nom, finalEspeceId, dateNaissance!!, photoFileName)
                                 resetImageUri()
                                 onDismiss()
+                            }
+                        } catch (e: Exception) {
+                            withContext(Dispatchers.Main) {
+                                errorMessage = "Erreur lors de l'ajout de l'animal : ${e.message}"
                             }
                         }
                     }
@@ -401,7 +447,7 @@ fun DatePickerButton(context: Context, onDateSelected: (Long) -> Unit) {
     val customColors = LocalCustomColors.current
 
     val datePickerDialog = remember {
-        android.app.DatePickerDialog(context, { _, selectedYear, selectedMonth, selectedDay ->
+        DatePickerDialog(context, { _, selectedYear, selectedMonth, selectedDay ->
             calendrier.set(selectedYear, selectedMonth, selectedDay)
             onDateSelected(calendrier.timeInMillis)
         }, annee, mois, jour).apply {

@@ -157,7 +157,7 @@ fun EspecesActivityTypeManagementScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Gestion types d'activités <> espèces",
+                        text = "Configuration des types d'activités",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp

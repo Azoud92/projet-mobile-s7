@@ -37,12 +37,14 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +52,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
@@ -63,6 +64,7 @@ import androidx.work.workDataOf
 import com.pcm.tp.projet.MyApplication
 import com.pcm.tp.projet.data.table.Activity
 import com.pcm.tp.projet.data.table.ActivityType
+import com.pcm.tp.projet.data.table.NullableActivityTypeSaver
 import com.pcm.tp.projet.model.NotificationWorker
 import com.pcm.tp.projet.ui.theme.LocalCustomColors
 import com.pcm.tp.projet.viewmodel.ActivityViewModel
@@ -83,7 +85,7 @@ import java.util.concurrent.TimeUnit
  * Permet d'ajouter des activités pour un animal à une date donnée.
  * @constructor Crée l'activité.
  */
-class AddEventActivity : ComponentActivity() {
+class AddOrModifyEventActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +101,7 @@ class AddEventActivity : ComponentActivity() {
         val activityViewModel = ViewModelProvider(this, activityViewModelFactory)[ActivityViewModel::class.java]
 
         setContent {
+            val activityId = intent.getIntExtra("activityId", -1) // Récupération de l'activité ID (-1 si non défini)
             val selectedDate = intent.getLongExtra("selectedDate", System.currentTimeMillis())
             val primaryColor = intent.getIntExtra("primaryColor", LocalCustomColors.current.primary.toArgb())
             val secondaryColor = intent.getIntExtra("secondaryColor", LocalCustomColors.current.secondary.toArgb())
@@ -106,12 +109,32 @@ class AddEventActivity : ComponentActivity() {
 
             val animals by animalViewModel.animals.collectAsState(initial = emptyList())
             val especes by animalViewModel.especes.collectAsState(initial = emptyList())
-            val animalsWithEspeces = animals.map { animal ->
-                val espece = especes.find { it.id == animal.especeId }?.name ?: ""
-                animal.id to "${animal.nom} ($espece)"
+            var animalsWithEspeces by remember { mutableStateOf(emptyList<Pair<Int, String>>()) }
+
+            // Récupération de l'activité si activityId est valide
+            val existingActivity by activityViewModel.getActivityByIdFlow(activityId).collectAsState(initial = null)
+
+            LaunchedEffect(existingActivity, animals, especes) {
+                if (existingActivity != null && animals.isNotEmpty() && especes.isNotEmpty()) {
+                    // Préremplissage de l'animal sélectionné
+                    val selectedAnimalId = existingActivity?.animalId
+                    val animal = animals.find { it.id == selectedAnimalId }
+                    val especeId = animal?.especeId
+
+                    if (especeId != null) {
+                        activityViewModel.getActivityTypesForEspece(especeId)
+                    }
+                }
+
+                if (animals.isNotEmpty() && especes.isNotEmpty()) {
+                    animalsWithEspeces = animals.map { animal ->
+                        val espece = especes.find { it.id == animal.especeId }?.name ?: ""
+                        animal.id to "${animal.nom} ($espece)"
+                    }
+                }
             }
 
-            AddEventScreen(
+            AddOrModifyEventScreen(
                 selectedDate = selectedDate,
                 animalsWithEspeces = animalsWithEspeces,
                 onAnimalSelected = { animalId ->
@@ -127,9 +150,17 @@ class AddEventActivity : ComponentActivity() {
                         val animalName = selectedAnimal?.second ?: "Animal"
                         val activityTypeName = selectedActivityType?.name ?: "Type d'activité"
 
+                        existingActivity?.let {
+                            activityViewModel.deleteActivity(
+                                context = this@AddOrModifyEventActivity,
+                                workManagerId = it.workManagerId,
+                                activity = it
+                            )
+                        }
+
                         val notificationId = if (enableNotifications) {
                             scheduleNotification(
-                                this@AddEventActivity,
+                                this@AddOrModifyEventActivity,
                                 activity,
                                 globalNotifsEnabled,
                                 animalName,
@@ -149,27 +180,28 @@ class AddEventActivity : ComponentActivity() {
                     finish()
                 },
                 primaryColor = primaryColor,
-                secondaryColor = secondaryColor
+                secondaryColor = secondaryColor,
+                existingActivity = existingActivity
             )
-
         }
     }
 }
 
 /**
- * Interface d'ajout d'événements. Permet de spécifier les informations d'une activité à ajouter.
+ * Interface d'ajout / modification d'événements. Permet de spécifier les informations d'une activité à ajouter / modifier.
  * @param selectedDate Date sélectionnée.
  * @param animalsWithEspeces Liste des animaux avec leur espèce.
  * @param onAnimalSelected Callback lorsqu'un animal est sélectionné.
  * @param activityTypes Liste des types d'activités.
- * @param onConfirm Callback lors de la confirmation de l'ajout.
- * @param onCancel Callback lors de l'annulation de l'ajout.
+ * @param onConfirm Callback lors de la confirmation de l'ajout / modification.
+ * @param onCancel Callback lors de l'annulation de l'ajout / modification.
  * @param primaryColor Couleur primaire.
  * @param secondaryColor Couleur secondaire.
+ * @param existingActivity Activité existante pour modification.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddEventScreen(
+fun AddOrModifyEventScreen(
     selectedDate: Long,
     animalsWithEspeces: List<Pair<Int, String>>,
     onAnimalSelected: (Int) -> Unit,
@@ -177,25 +209,66 @@ fun AddEventScreen(
     onConfirm: (Activity, Boolean, Pair<Int, String>?, ActivityType?) -> Unit,
     onCancel: () -> Unit,
     primaryColor: Int,
-    secondaryColor: Int
+    secondaryColor: Int,
+    existingActivity: Activity? = null
 ) {
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
-    var eventName by remember { mutableStateOf("") }
-    var schedule by remember { mutableStateOf("unique") }
-    var startDate by remember { mutableLongStateOf(selectedDate) }
-    var stopDate by remember { mutableLongStateOf(0L) }
-    var time by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableIntStateOf(60) }
-    var selectedAnimal by remember { mutableStateOf(animalsWithEspeces.firstOrNull()) }
-    var selectedActivityType by remember { mutableStateOf<ActivityType?>(null) }
+
+    var eventName by rememberSaveable { mutableStateOf("") }
+    var schedule by rememberSaveable { mutableStateOf("unique") }
+    var startDate by rememberSaveable { mutableLongStateOf(selectedDate) }
+    var stopDate by rememberSaveable { mutableLongStateOf(0L) }
+    var time by rememberSaveable { mutableLongStateOf(0L) }
+    var duration by rememberSaveable { mutableIntStateOf(0) }
+    var selectedAnimal by rememberSaveable { mutableStateOf<Pair<Int, String>?>(null) }
+    var selectedActivityType by rememberSaveable(stateSaver = NullableActivityTypeSaver) {
+        mutableStateOf(null)
+    }
+    var isScheduleModified by rememberSaveable { mutableStateOf(false) }
+    var isStartDateModified by rememberSaveable { mutableStateOf(false) }
+    var isTimeModified by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(existingActivity, animalsWithEspeces, activityTypes) {
+        if (existingActivity != null) {
+            if (eventName.isBlank()) {
+                eventName = existingActivity.name
+            }
+            if (!isScheduleModified) {
+                schedule = existingActivity.schedule
+            }
+            if (!isStartDateModified) {
+                startDate = existingActivity.startDate
+            }
+            if (stopDate == 0L) {
+                stopDate = existingActivity.stopDate ?: 0L
+            }
+            if (!isTimeModified) {
+                time = existingActivity.time
+            }
+            if (duration == 0) {
+                duration = existingActivity.duration.toInt()
+            }
+            if (selectedAnimal == null) {
+                selectedAnimal = animalsWithEspeces.find { it.first == existingActivity.animalId }
+            }
+            if (selectedActivityType == null) {
+                selectedActivityType = activityTypes.find { it.id == existingActivity.activityType }
+            }
+        }
+    }
 
     val periodicityOptions = listOf("unique", "quotidien", "hebdomadaire")
     val context = LocalContext.current
 
+    var snackbarVisible by remember { mutableStateOf(false) }
+    var snackbarMessage by remember { mutableStateOf("") }
+
     val areNotificationsEnabled = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-    var enableNotifications by remember { mutableStateOf(areNotificationsEnabled) }
+    var enableNotifications by remember {
+        mutableStateOf(existingActivity?.workManagerId != null || areNotificationsEnabled)
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -206,7 +279,7 @@ fun AddEventScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ajouter une activité",
+                title = { Text(if (existingActivity != null) "Modifier une activité" else "Ajouter une activité",
                     style = MaterialTheme.typography.titleLarge,
                     color = Color(primaryColor)) },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -237,19 +310,44 @@ fun AddEventScreen(
 
                 Button(
                     onClick = {
-                        if (eventName.isNotBlank() && selectedAnimal != null && selectedActivityType != null) {
-                            val activity = Activity(
-                                name = eventName,
-                                schedule = schedule,
-                                startDate = startDate,
-                                stopDate = if (stopDate != 0L) stopDate else null,
-                                time = time,
-                                duration = duration.toLong(),
-                                animalId = selectedAnimal!!.first,
-                                activityType = selectedActivityType!!.id
-                            )
-                            onConfirm(activity, enableNotifications, selectedAnimal, selectedActivityType)
+                        // Validation des champs
+                        if (eventName.isBlank()) {
+                            snackbarMessage = "Le nom de l'activité est requis."
+                            snackbarVisible = true
+                            return@Button
                         }
+                        if (selectedAnimal == null) {
+                            snackbarMessage = "Veuillez sélectionner un animal."
+                            snackbarVisible = true
+                            return@Button
+                        }
+                        if (selectedActivityType == null) {
+                            snackbarMessage = "Veuillez sélectionner un type d'activité."
+                            snackbarVisible = true
+                            return@Button
+                        }
+                        if (duration <= 0) {
+                            snackbarMessage = "La durée doit être supérieure à 0."
+                            snackbarVisible = true
+                            return@Button
+                        }
+                        if (stopDate != 0L && stopDate <= startDate) {
+                            snackbarMessage = "La date de fin doit être après la date de début."
+                            snackbarVisible = true
+                            return@Button
+                        }
+
+                        val activity = Activity(
+                            name = eventName,
+                            schedule = schedule,
+                            startDate = startDate,
+                            stopDate = if (stopDate != 0L) stopDate else null,
+                            time = time,
+                            duration = duration.toLong(),
+                            animalId = selectedAnimal!!.first,
+                            activityType = selectedActivityType!!.id
+                        )
+                        onConfirm(activity, enableNotifications, selectedAnimal, selectedActivityType)
                     },
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(
@@ -335,7 +433,10 @@ fun AddEventScreen(
                     DatePickerButton(
                         context = context,
                         selected = startDate,
-                        onSelection = { startDate = it },
+                        onSelection = {
+                            startDate = it
+                            isStartDateModified = true
+                        },
                         primaryColor = Color(primaryColor),
                         secondaryColor = Color(secondaryColor)
                     )
@@ -358,7 +459,10 @@ fun AddEventScreen(
                     TimePickerButton(
                         context = context,
                         selectedTime = time,
-                        onSelection = { time = it },
+                        onSelection = {
+                            time = it
+                            isTimeModified = true
+                        },
                         primaryColor = Color(primaryColor),
                         secondaryColor = Color(secondaryColor)
                     )
@@ -422,6 +526,7 @@ fun AddEventScreen(
                 selected = schedule,
                 onSelection = {
                     schedule = it
+                    isScheduleModified = true
                     if (it == "unique") stopDate = 0L
                 },
                 primaryColor = Color(primaryColor),
@@ -761,19 +866,4 @@ private fun createPeriodicNotification(
 
     workManager.enqueue(request)
     return request.id
-}
-
-@Preview
-@Composable
-fun AddEventScreenPreview() {
-    AddEventScreen(
-        selectedDate = System.currentTimeMillis(),
-        animalsWithEspeces = listOf(1 to "Animal 1", 2 to "Animal 2"),
-        onAnimalSelected = {},
-        activityTypes = emptyList(),
-        onConfirm = { _, _, _, _ -> },
-        onCancel = {},
-        primaryColor = Color(0xFF6200EE).toArgb(),
-        secondaryColor = Color(0xFF3700B3).toArgb()
-    )
 }

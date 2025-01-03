@@ -1,6 +1,7 @@
 package com.pcm.tp.projet.view
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -168,7 +171,15 @@ fun AnimalDetailsScreen(
                                 globalsNotifsEnabled
                             )
                         },
-                        activityViewModel = activityViewModel
+                        activityViewModel = activityViewModel,
+                        onModify = {
+                            val intent = Intent(context, AddOrModifyEventActivity::class.java)
+                            intent.putExtra("activityId", it.id)
+                            intent.putExtra("primaryColor", customColors.primary.toArgb())
+                            intent.putExtra("secondaryColor", customColors.secondary.toArgb())
+                            intent.putExtra("globalsNotifsEnabled", globalsNotifsEnabled)
+                            context.startActivity(intent)
+                        }
                     )
                 }
             }
@@ -263,6 +274,7 @@ fun AnimalIdentityCard(animal: Animal, viewModel: AnimalViewModel) {
 fun ActivityItem(
     activity: Activity,
     onDelete: (Activity) -> Unit,
+    onModify: (Activity) -> Unit,
     onDeleteRecurrence: () -> Unit,
     onDeleteDate: (LocalDate) -> Unit,
     activityViewModel: ActivityViewModel
@@ -315,6 +327,13 @@ fun ActivityItem(
                     modifier = Modifier.weight(1f),
                     color = customColors.primary
                 )
+                IconButton(onClick = { onModify(activity) }) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Modifier",
+                        tint = customColors.primary
+                    )
+                }
                 IconButton(onClick = {
                     if (isRecurrent) {
                         showDeleteOptionsMenu(context, onDeleteRecurrence, onDeleteDate, activity)

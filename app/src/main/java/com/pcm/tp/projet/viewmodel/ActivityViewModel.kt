@@ -10,10 +10,13 @@ import com.pcm.tp.projet.data.table.ActivityType
 import com.pcm.tp.projet.data.table.Espece
 import com.pcm.tp.projet.data.table.EspeceActivityRelation
 import com.pcm.tp.projet.view.scheduleNotification
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 
 /**
@@ -159,6 +162,18 @@ class ActivityViewModel(private val activityDao: ActivityDao) : ViewModel() {
      */
     suspend fun getActivityTypeName(activityTypeId: Int): String {
         return activityDao.getActivityTypeName(activityTypeId)
+    }
+
+    /**
+     * Récupère une activité par son identifiant.
+     * @param activityId L'identifiant de l'activité.
+     * @return L'activité correspondante, ou null si aucune activité n'a cet identifiant.
+     */
+    fun getActivityByIdFlow(activityId: Int): Flow<Activity?> {
+        return flow {
+            val activity = activityDao.getActivityById(activityId)
+            emit(activity)
+        }.flowOn(Dispatchers.IO)
     }
 
     /**

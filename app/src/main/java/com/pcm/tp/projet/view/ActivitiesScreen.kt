@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pcm.tp.projet.data.table.Activity
 import com.pcm.tp.projet.model.AppPreferences
+import com.pcm.tp.projet.ui.theme.LocalCustomColors
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -144,7 +146,7 @@ fun Calendar(
         // Bouton pour ajouter une activité
         FloatingActionButton(
             onClick = {
-                val intent = Intent(context, AddEventActivity::class.java)
+                val intent = Intent(context, AddOrModifyEventActivity::class.java)
                 intent.putExtra("selectedDate", selectedDate.atStartOfDay().toEpochSecond(ZoneOffset.UTC) * 1000)
                 intent.putExtra("primaryColor", primaryColor.toArgb())
                 intent.putExtra("secondaryColor", secondaryColor.toArgb())
@@ -168,6 +170,7 @@ fun Calendar(
 @Composable
 fun ShowActivities(activities: List<Activity>) {
     val hours = (0..23).map { it }
+    val context = LocalContext.current
 
     // On prépare les activités en calculant les plages horaires
     val activitiesByHour = hours.associateWith { hour ->
@@ -214,7 +217,16 @@ fun ShowActivities(activities: List<Activity>) {
                         groupedActivities.forEach { group ->
                             Row(modifier = Modifier.weight(1f)) {
                                 group.forEach { activity ->
-                                    ActivityBlock(activity, Modifier.weight(1f))
+                                    val primaryColor = LocalCustomColors.current.primary.toArgb()
+                                    val secondaryColor = LocalCustomColors.current.secondary.toArgb()
+                                    ActivityBlock(activity, Modifier.weight(1f)) { clickedActivity ->
+                                        val intent = Intent(context, AddOrModifyEventActivity::class.java).apply {
+                                            putExtra("activityId", clickedActivity.id)
+                                            putExtra("primaryColor", primaryColor)
+                                            putExtra("secondaryColor", secondaryColor)
+                                        }
+                                        context.startActivity(intent)
+                                    }
                                 }
                             }
                         }
@@ -260,13 +272,14 @@ fun groupOverlappingActivities(activities: List<Activity>): List<List<Activity>>
  * @param modifier Modificateur de la card.
  */
 @Composable
-fun ActivityBlock(activity: Activity, modifier: Modifier = Modifier) {
+fun ActivityBlock(activity: Activity, modifier: Modifier = Modifier, onClick: (Activity) -> Unit) {
     val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
     val endTimeMillis = activity.time + activity.duration * 60 * 1000
 
     Card(
         modifier = modifier
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .clickable { onClick(activity) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondary),
         elevation = CardDefaults.cardElevation(4.dp)
     ) {
@@ -310,8 +323,8 @@ fun CalendarBar(
 ) {
     val days = listOf("L", "M", "M", "J", "V", "S", "D")
     val currentDate = LocalDate.now()
-    var weekStart by remember { mutableStateOf(currentDate.with(DayOfWeek.MONDAY)) }
-    var selectedDate by remember { mutableStateOf(currentDate) }
+    var weekStart by rememberSaveable { mutableStateOf(currentDate.with(DayOfWeek.MONDAY)) }
+    var selectedDate by rememberSaveable { mutableStateOf(currentDate) }
     val dateFormatter = DateTimeFormatter.ofPattern("d")
     val weekEnd = weekStart.plusDays(6)
 
