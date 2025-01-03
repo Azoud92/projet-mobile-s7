@@ -31,6 +31,7 @@ import com.pcm.tp.projet.ui.theme.LocalCustomColors
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -177,8 +178,12 @@ fun ShowActivities(activities: List<Activity>) {
         activities.filter { activity ->
             val startTime = Instant.ofEpochMilli(activity.time)
                 .atZone(ZoneId.systemDefault()).toLocalTime()
-            val endTime = Instant.ofEpochMilli(activity.time + activity.duration * 60 * 1000)
+            var endTime = Instant.ofEpochMilli(activity.time + activity.duration * 60 * 1000)
                 .atZone(ZoneId.systemDefault()).toLocalTime()
+
+            if (endTime < startTime) {
+                endTime = LocalTime.of(23, 59)
+            }
 
             hour in startTime.hour until endTime.hour ||
                     (hour == endTime.hour && endTime.minute > 0) ||
