@@ -156,6 +156,7 @@ fun InitApp(
             }
             composable("AnimalDetails/{animalId}") { backStackEntry ->
                 val animalId = backStackEntry.arguments?.getString("animalId")?.toInt() ?: -1
+                activityViewModel.loadActivities()
                 AnimalDetailsScreen(
                     animalId = animalId,
                     viewModel = viewModel,
