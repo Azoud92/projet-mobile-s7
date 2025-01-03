@@ -57,6 +57,11 @@ import com.pcm.tp.projet.viewmodel.AnimalViewModel
 import com.pcm.tp.projet.viewmodel.AnimalViewModelFactory
 import kotlinx.coroutines.launch
 
+/**
+ * Activité de gestion des espèces.
+ * Permet d'ajouter, modifier et supprimer des espèces.
+ * @property animalViewModel ViewModel des animaux.
+ */
 class EspecesManagementActivity : ComponentActivity() {
 
     private lateinit var animalViewModel: AnimalViewModel
@@ -100,6 +105,16 @@ class EspecesManagementActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Écran de gestion des espèces.
+ * @param primaryColor Couleur principale de l'application.
+ * @param secondaryColor Couleur secondaire de l'application.
+ * @param especes Liste des espèces à afficher.
+ * @param onAddEspece Fonction à appeler si l'utilisateur souhaite ajouter une espèce.
+ * @param onModifyEspece Fonction à appeler si l'utilisateur souhaite modifier une espèce.
+ * @param onDeleteEspece Fonction à appeler si l'utilisateur souhaite supprimer une espèce.
+ * @param onFinish Fonction à appeler si l'utilisateur souhaite quitter l'écran.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EspecesManagementScreen(
