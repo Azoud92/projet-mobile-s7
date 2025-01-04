@@ -19,8 +19,8 @@ class AppPreferences(context: Context) {
 
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
-    var primaryColor by mutableStateOf(Color(preferences.getInt("primaryColor", Color.Black.toArgb())))
-    var secondaryColor by mutableStateOf(Color(preferences.getInt("secondaryColor", Color.LightGray.toArgb())))
+    var primaryColor by mutableStateOf(Color(preferences.getInt("primaryColor", Color.LightGray.toArgb())))
+    var secondaryColor by mutableStateOf(Color(preferences.getInt("secondaryColor", Color.Black.toArgb())))
     var notificationsEnabled by mutableStateOf(preferences.getBoolean("notificationsEnabled", true))
 
     /**

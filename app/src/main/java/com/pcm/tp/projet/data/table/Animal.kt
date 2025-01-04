@@ -1,8 +1,39 @@
 package com.pcm.tp.projet.data.table
 
+import androidx.compose.runtime.saveable.Saver
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
+
+/**
+ * Saver pour la classe Animal
+ */
+val nullableAnimalSaver = Saver<Animal?, Map<String, Any?>>(
+    save = { animal ->
+        animal?.let {
+            mapOf(
+                "id" to it.id,
+                "nom" to it.nom,
+                "especeId" to it.especeId,
+                "dateNaissance" to it.dateNaissance,
+                "photo" to it.photo
+            )
+        } ?: emptyMap()
+    },
+    restore = { map ->
+        if (map.isNotEmpty()) {
+            Animal(
+                id = map["id"] as Int,
+                nom = map["nom"] as String,
+                especeId = map["especeId"] as Int,
+                dateNaissance = map["dateNaissance"] as Long,
+                photo = map["photo"] as String?
+            )
+        } else {
+            null
+        }
+    }
+)
 
 /**
  * Représente une entité d'animal.

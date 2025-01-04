@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -102,10 +103,10 @@ fun SettingsScreen(
                     .verticalScroll(rememberScrollState())
                     .background(backgroundColor)
                     .padding(padding)
-                    .padding(16.dp)
             ) {
                 Column(
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                    modifier = Modifier.fillMaxSize().padding(16.dp)
                 ) {
                     // Couleur principale
                     SettingCard(title = "Couleur principale") {
@@ -183,7 +184,8 @@ fun SettingsScreen(
                     }
                 }
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0)
     )
 }
 

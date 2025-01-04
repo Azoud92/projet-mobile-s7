@@ -31,6 +31,7 @@ abstract class AppDB : RoomDatabase() {
     abstract fun activityDao(): ActivityDao
 
     companion object {
+        @Suppress("unused")
         fun getDatabase(context: Context): AppDB {
             return Room.databaseBuilder(
                 context.applicationContext,

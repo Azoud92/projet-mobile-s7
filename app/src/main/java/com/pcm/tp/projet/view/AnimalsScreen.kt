@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.pcm.tp.projet.data.table.Animal
 import com.pcm.tp.projet.data.table.Espece
+import com.pcm.tp.projet.data.table.nullableAnimalSaver
 import com.pcm.tp.projet.ui.theme.LocalCustomColors
 import com.pcm.tp.projet.viewmodel.AnimalViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +68,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.util.Locale
 
 /**
  * Ecran de gestion des animaux
@@ -90,22 +93,37 @@ fun AnimalsScreen(
     val especes by viewModel.especes.collectAsState(initial = emptyList())
     var showDialog by rememberSaveable { mutableStateOf(false) }
 
+    var animalToEdit by rememberSaveable(stateSaver = nullableAnimalSaver) {
+        mutableStateOf(null)
+    }
+
     fun resetImageUri() {
         setImageUri(null)
     }
 
     if (showDialog) {
         AnimalInputDialog(
-            onDismiss = { showDialog = false },
-            onAdd = { nom, especeId, dateNaissance, photoPath ->
-                val newAnimal = Animal(
+            onDismiss = {
+                showDialog = false
+                animalToEdit = null
+            },
+            onConfirm = { nom, especeId, dateNaissance, photoPath ->
+                val updatedAnimal = animalToEdit?.copy(
+                    nom = nom,
+                    especeId = especeId,
+                    dateNaissance = dateNaissance,
+                    photo = photoPath
+                ) ?: Animal(
                     nom = nom,
                     especeId = especeId,
                     dateNaissance = dateNaissance,
                     photo = photoPath
                 )
-                viewModel.addAnimal(newAnimal)
+
+                viewModel.addAnimal(updatedAnimal)
+
                 showDialog = false
+                animalToEdit = null
             },
             onAddEspece = { especeName ->
                 viewModel.addEspece(especeName)
@@ -113,7 +131,8 @@ fun AnimalsScreen(
             pickImageLauncher = pickImageLauncher,
             imageUri = imageUri,
             resetImageUri = ::resetImageUri,
-            availableEspeces = especes
+            availableEspeces = especes,
+            initialAnimal = animalToEdit
         )
     }
 
@@ -132,7 +151,7 @@ fun AnimalsScreen(
                     containerColor = customColors.secondary,
                     titleContentColor = customColors.primary
                 ),
-                title = { Text("Gestion Des Animaux") }
+                title = { Text("Gestion des animaux") }
             )
         },
         containerColor = customColors.primary
@@ -144,7 +163,7 @@ fun AnimalsScreen(
                 .background(customColors.primary)
                 .padding(16.dp)
         ) {
-            Text("Mes Animaux", style = MaterialTheme.typography.headlineMedium, color = customColors.secondary)
+            Text("Mes animaux", style = MaterialTheme.typography.headlineMedium, color = customColors.secondary)
 
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(animaux) { animal ->
@@ -153,7 +172,11 @@ fun AnimalsScreen(
                         animal = animal,
                         especeName = especeName,
                         onDelete = { viewModel.deleteAnimal(it) },
-                        onClick = { navController.navigate("AnimalDetails/${animal.id}") }
+                        onClick = { navController.navigate("AnimalDetails/${animal.id}") },
+                        onModify = {
+                            animalToEdit = it
+                            showDialog = true
+                        }
                     )
                 }
             }
@@ -164,30 +187,38 @@ fun AnimalsScreen(
 /**
  * Boîte de dialogue pour l'ajout d'un animal
  * @param onDismiss Fonction appelée lors de la fermeture de la boîte de dialogue
- * @param onAdd Fonction appelée lors de l'ajout d'un animal
+ * @param onConfirm Fonction appelée lors de la confirmation de l'ajout / modification de l'animal
  * @param onAddEspece Fonction appelée lors de l'ajout d'une espèce
  * @param pickImageLauncher Lanceur d'activité pour la sélection d'une image
  * @param imageUri Uri de l'image sélectionnée
  * @param resetImageUri Fonction de réinitialisation de l'Uri de l'image sélectionnée
  * @param availableEspeces Liste des espèces disponibles
+ * @param initialAnimal Animal à modifier (null si ajout)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AnimalInputDialog(
     onDismiss: () -> Unit,
-    onAdd: (String, Int, Long, String?) -> Unit,
+    onConfirm: (String, Int, Long, String?) -> Unit,
     onAddEspece: suspend (String) -> Int,
     pickImageLauncher: ActivityResultLauncher<String>,
     imageUri: Uri?,
     resetImageUri: () -> Unit,
-    availableEspeces: List<Espece>
+    availableEspeces: List<Espece>,
+    initialAnimal: Animal? = null
 ) {
-    var nom by rememberSaveable { mutableStateOf("") }
-    var especeId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var nom by rememberSaveable { mutableStateOf(initialAnimal?.nom ?: "") }
+    var especeId by rememberSaveable { mutableStateOf(initialAnimal?.especeId) }
     var customEspece by rememberSaveable { mutableStateOf("") }
     var isCustomEspece by rememberSaveable { mutableStateOf(false) }
-    var dateNaissance by rememberSaveable { mutableStateOf<Long?>(null) }
-    var dateNaissanceString by rememberSaveable { mutableStateOf("") }
+    var dateNaissance by rememberSaveable { mutableStateOf(initialAnimal?.dateNaissance) }
+    var dateNaissanceString by rememberSaveable { mutableStateOf(
+        initialAnimal?.dateNaissance?.let { date ->
+            val calendrier = java.util.Calendar.getInstance().apply { timeInMillis = date }
+            "${String.format(Locale.getDefault(), "%02d", calendrier.get(java.util.Calendar.DAY_OF_MONTH))}/${String.format(Locale.getDefault(), "%02d", calendrier.get(java.util.Calendar.MONTH) + 1)}/${calendrier.get(java.util.Calendar.YEAR)}"
+        } ?: ""
+    ) }
+    var currentPhotoPath by rememberSaveable { mutableStateOf(initialAnimal?.photo) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -202,13 +233,13 @@ fun AnimalInputDialog(
         },
         title = {
             Text(
-                "Ajouter un Animal",
+                text = if (initialAnimal == null) "Ajouter un animal" else "Modifier un animal",
                 color = customColors.primary,
                 style = MaterialTheme.typography.headlineSmall
             )
         },
         text = {
-            Box(modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Box(modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     // Champ Nom
                     TextField(
@@ -310,8 +341,7 @@ fun AnimalInputDialog(
                     DatePickerButton(context) { date ->
                         dateNaissance = date
                         val calendrier = java.util.Calendar.getInstance().apply { timeInMillis = date }
-                        dateNaissanceString = "${calendrier.get(java.util.Calendar.DAY_OF_MONTH)}/${calendrier.get(
-                            java.util.Calendar.MONTH) + 1}/${calendrier.get(java.util.Calendar.YEAR)}"
+                        dateNaissanceString = "${String.format(Locale.getDefault(), "%02d", calendrier.get(java.util.Calendar.DAY_OF_MONTH))}/${String.format(Locale.getDefault(), "%02d", calendrier.get(java.util.Calendar.MONTH) + 1)}/${calendrier.get(java.util.Calendar.YEAR)}"
                     }
                     if (dateNaissanceString.isNotEmpty()) {
                         Text(
@@ -325,29 +355,84 @@ fun AnimalInputDialog(
 
                     // Photo
                     Text("Photo", color = customColors.primary)
+
                     Button(
                         onClick = { pickImageLauncher.launch("image/*") },
                         colors = ButtonDefaults.buttonColors(containerColor = customColors.primary)
                     ) {
                         Text("Sélectionner une photo", color = customColors.secondary)
                     }
-                    imageUri?.let {
+
+                    // On affiche l'aperçu de la nouvelle image sélectionnée si elle existe
+                    if (imageUri != null) {
                         Spacer(modifier = Modifier.height(16.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(120.dp)
-                                .background(customColors.secondary.copy(alpha = 0.3f))
-                                .padding(8.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            val source = ImageDecoder.createSource(context.contentResolver, it)
-                            val bitmap = ImageDecoder.decodeBitmap(source)
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = "Aperçu de l'image",
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxSize(),
-                                contentScale = ContentScale.Crop
-                            )
+                                    .size(120.dp)
+                                    .background(customColors.secondary.copy(alpha = 0.3f))
+                                    .padding(8.dp)
+                            ) {
+                                val source = ImageDecoder.createSource(context.contentResolver, imageUri)
+                                val bitmap = ImageDecoder.decodeBitmap(source)
+                                Image(
+                                    bitmap = bitmap.asImageBitmap(),
+                                    contentDescription = "Aperçu de l'image",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    resetImageUri()
+                                    currentPhotoPath = null
+                                },
+                                modifier = Modifier.padding(start = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Supprimer l'aperçu",
+                                    tint = customColors.primary
+                                )
+                            }
+                        }
+                        currentPhotoPath = saveImg(context, imageUri, "${nom}_${System.currentTimeMillis()}.jpg")
+                    } else if (currentPhotoPath != null) {
+                        // On affiche la photo existante si aucune nouvelle image n'est sélectionnée
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(120.dp)
+                                    .background(customColors.secondary.copy(alpha = 0.3f))
+                                    .padding(8.dp)
+                            ) {
+                                currentPhotoPath?.let { path ->
+                                    val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(path)))
+                                    Image(
+                                        bitmap = bitmap.asImageBitmap(),
+                                        contentDescription = "Photo existante",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    currentPhotoPath = null
+                                },
+                                modifier = Modifier.padding(start = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = "Supprimer la photo existante",
+                                    tint = customColors.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -398,11 +483,8 @@ fun AnimalInputDialog(
                             } else {
                                 especeId!!
                             }
-                            val photoFileName = imageUri?.let {
-                                saveImg(context, it, "${nom}_${System.currentTimeMillis()}.jpg")
-                            }
                             withContext(Dispatchers.Main) {
-                                onAdd(nom, finalEspeceId, dateNaissance!!, photoFileName)
+                                onConfirm(nom, finalEspeceId, dateNaissance!!, currentPhotoPath)
                                 resetImageUri()
                                 onDismiss()
                             }
@@ -415,7 +497,10 @@ fun AnimalInputDialog(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = customColors.primary)
             ) {
-                Text("Ajouter", color = customColors.secondary)
+                Text(
+                    text = if (initialAnimal == null) "Ajouter" else "Modifier",
+                    color = customColors.secondary
+                )
             }
         },
         dismissButton = {
@@ -465,6 +550,7 @@ fun DatePickerButton(context: Context, onDateSelected: (Long) -> Unit) {
  * @param animal Animal à afficher
  * @param especeName Nom de l'espèce de l'animal
  * @param onDelete Fonction appelée lors de la suppression de l'animal
+ * @param onModify Fonction appelée lors de la modification de l'animal
  * @param onClick Fonction appelée lors du clic sur l'animal
  */
 @Composable
@@ -472,6 +558,7 @@ fun AnimalItem(
     animal: Animal,
     especeName: String,
     onDelete: (Animal) -> Unit,
+    onModify: (Animal) -> Unit,
     onClick: () -> Unit
 ) {
     val customColors = LocalCustomColors.current
@@ -504,6 +591,9 @@ fun AnimalItem(
                 color = customColors.primary,
                 modifier = Modifier.padding(end = 8.dp)
             )
+            IconButton(onClick = { onModify(animal) }) {
+                Icon(imageVector = Icons.Default.Edit, contentDescription = "Modifier", tint = customColors.primary)
+            }
             IconButton(onClick = { onDelete(animal) }) {
                 Icon(imageVector = Icons.Default.Delete, contentDescription = "Supprimer", tint = customColors.primary)
             }

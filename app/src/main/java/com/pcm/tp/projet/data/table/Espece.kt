@@ -4,6 +4,9 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
+/**
+ * Saver pour la classe Espece
+ */
 val nullableEspeceSaver = Saver<Espece?, Map<String, Any>>(
     save = { espece ->
         espece?.let {
