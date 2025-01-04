@@ -11,8 +11,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -170,9 +173,10 @@ fun AddOrModifyActivityTypeScreen(
                 Button(
                     onClick = { onCancel() },
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = secondaryColor)
                 ) {
-                    Text("Annuler")
+                    Text("Annuler", color = primaryColor)
                 }
                 Button(
                     onClick = {
@@ -200,19 +204,21 @@ fun AddOrModifyActivityTypeScreen(
                         )
                     },
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.weight(1f).padding(start = 8.dp)
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = secondaryColor)
                 ) {
-                    Text("Confirmer")
+                    Text("Confirmer", color = primaryColor)
                 }
             }
         },
         containerColor = primaryColor,
-        contentWindowInsets = WindowInsets(0)
+        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
             // Nom du type d'activité
             TextField(
@@ -236,9 +242,10 @@ fun AddOrModifyActivityTypeScreen(
             Column {
                 Button(
                     onClick = { expanded.value = !expanded.value },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = secondaryColor)
                 ) {
-                    Text(text = "Sélectionnez les espèces associées")
+                    Text(text = "Sélectionnez les espèces associées", color = primaryColor)
                 }
 
                 DropdownMenu(
@@ -275,13 +282,14 @@ fun AddOrModifyActivityTypeScreen(
             if (snackbarVisible.value) {
                 Snackbar(
                     action = {
-                        Button(onClick = { snackbarVisible.value = false }) {
-                            Text("OK")
+                        Button(onClick = { snackbarVisible.value = false },
+                            colors = ButtonDefaults.buttonColors(containerColor = secondaryColor)) {
+                            Text("OK", color = primaryColor)
                         }
                     },
                     modifier = Modifier.padding(top = 8.dp)
                 ) {
-                    Text(snackbarMessage.value)
+                    Text(snackbarMessage.value, color = primaryColor)
                 }
             }
         }

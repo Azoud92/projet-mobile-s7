@@ -138,6 +138,7 @@ fun InitApp(
     ) { paddingValues ->
         NavHost(navController, startDestination = "Animaux", modifier = Modifier.padding(paddingValues)) {
             composable("Animaux") {
+                viewModel.loadAnimals()
                 activityViewModel.loadActivities()
                 AnimalsScreen(
                     viewModel = viewModel,

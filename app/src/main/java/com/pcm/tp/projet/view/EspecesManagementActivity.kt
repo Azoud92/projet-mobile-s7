@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -175,7 +177,7 @@ fun EspecesManagementScreen(
             }
         },
         containerColor = primaryColor,
-        contentWindowInsets = WindowInsets(0)
+        modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars)
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier

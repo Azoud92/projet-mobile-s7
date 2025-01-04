@@ -121,4 +121,11 @@ class AnimalViewModel(private val animalDao: AnimalDao) : ViewModel() {
             _especes.value = animalDao.getAllEspeces()
         }
     }
+
+    fun loadAnimals() {
+        viewModelScope.launch {
+            _animals.value = animalDao.getAllAnimals()
+            _especes.value = animalDao.getAllEspeces()
+        }
+    }
 }
